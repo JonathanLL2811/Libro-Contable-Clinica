@@ -3,1074 +3,772 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuaderno Contable — Clínica</title>
-  <!-- Tailwind CSS para diseño limpio y adaptable -->
+  <title>Cuaderno Contable - Clínica</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Fuentes Inter y JetBrains Mono para columnas contables alineadas -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          }
-        }
-      }
-    };
-  </script>
   <style>
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #f8fafc;
-      color: #0f172a;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .num-col {
-      font-family: 'JetBrains Mono', monospace;
-      font-variant-numeric: tabular-nums;
+    .grid-cuaderno {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) 140px 140px 44px;
     }
-    /* Estilo tipo cuaderno rayado / cuadrícula limpia */
-    .notebook-sheet {
-      background-color: #ffffff;
-      background-image: linear-gradient(to bottom, rgba(226, 232, 240, 0.35) 1px, transparent 1px);
-      background-size: 100% 48px;
-    }
-    input[type=number]::-webkit-inner-spin-button,
-    input[type=number]::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
+    @media (max-width: 640px) {
+      .grid-cuaderno {
+        grid-template-columns: 36px minmax(0, 1fr) 96px 96px 36px;
+      }
     }
     @media print {
-      .no-print { display: none !important; }
-      body { background: #ffffff !important; }
-      .sheet-shadow { box-shadow: none !important; border: 1px solid #94a3b8 !important; }
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-
-  <!-- =====================================================================
-       ENCABEZADO SIMPLE CON PESTAÑAS
-  ====================================================================== -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+<body class="bg-stone-100 text-stone-900 min-h-screen">
+  <div class="max-w-5xl mx-auto px-3 py-5">
+    <!-- Encabezado y navegación -->
+    <div class="bg-white border border-stone-300 rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Cuaderno Contable — Clínica</h1>
-        <p class="text-xs text-slate-500">Anotación manual en Lempiras (L) · Guardado local listo para Firebase</p>
+        <h1 class="text-xl font-bold text-stone-900">Cuaderno Contable Diario</h1>
+        <p class="text-xs text-stone-500">Control de ingresos, gastos y cierre en Lempiras (L)</p>
       </div>
 
-      <nav class="flex bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
-        <button type="button" id="tab-diario" onclick="App.switchTab('diario')"
-          class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-teal-700 shadow-sm cursor-pointer">
-          Cuaderno Diario
+      <div class="flex flex-wrap items-center gap-2 no-print">
+        <button
+          id="tabDiario"
+          type="button"
+          onclick="cambiarVista('diario')"
+          class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-900 text-white"
+        >
+          Cuaderno del Día
         </button>
-        <button type="button" id="tab-mensual" onclick="App.switchTab('mensual')"
-          class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+        <button
+          id="tabMensual"
+          type="button"
+          onclick="cambiarVista('mensual')"
+          class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200"
+        >
           Consolidado Mensual
         </button>
-        <button type="button" id="tab-anual" onclick="App.switchTab('anual')"
-          class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+        <button
+          id="tabAnual"
+          type="button"
+          onclick="cambiarVista('anual')"
+          class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200"
+        >
           Resumen Anual
         </button>
-      </nav>
+      </div>
     </div>
-  </header>
 
-  <!-- Mensajes flotantes (reemplaza alert) -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-  <!-- =====================================================================
-       CONTENIDO PRINCIPAL
-  ====================================================================== -->
-  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-
-    <!-- -------------------------------------------------------------------
-         PESTAÑA 1: CUADERNO DIARIO (FORMATO BOCETO)
-    -------------------------------------------------------------------- -->
-    <section id="view-diario" class="space-y-5">
-
-      <!-- Barra superior de fecha y estado -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sheet-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <div>
-            <label for="fecha-activa" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Fecha</label>
-            <div class="flex items-center gap-2">
-              <input type="date" id="fecha-activa" onchange="App.changeDate(this.value)"
-                class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-600" />
-              <button type="button" onclick="App.goToday()"
-                class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 transition cursor-pointer">
-                Hoy
-              </button>
-            </div>
-          </div>
-
-          <span id="badge-estado" class="mt-4 sm:mt-5 inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
-            ● Día Abierto
+    <!-- VISTA 1: CUADERNO DIARIO -->
+    <section id="vistaDiario" class="space-y-4">
+      <!-- Barra de fecha y acciones -->
+      <div class="bg-white border border-stone-300 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-2">
+          <label for="fechaActual" class="text-sm font-semibold text-stone-700">Fecha:</label>
+          <input
+            id="fechaActual"
+            type="date"
+            onchange="cargarDia(this.value)"
+            class="border border-stone-300 rounded-lg px-2.5 py-1.5 text-sm font-medium"
+          />
+          <span id="estadoDiaBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+            Abierto
           </span>
         </div>
 
-        <div id="acciones-dia" class="flex flex-wrap items-center gap-2 no-print"></div>
-      </div>
-
-      <!-- Aviso cuando el día ya está cerrado -->
-      <div id="aviso-cerrado" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <p id="texto-aviso-cerrado" class="text-xs sm:text-sm font-semibold text-amber-950"></p>
-        <button type="button" onclick="App.startNextCleanDay()"
-          class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-bold transition whitespace-nowrap cursor-pointer">
-          Nuevo Día Limpio →
-        </button>
-      </div>
-
-      <!-- HOJA DEL CUADERNO -->
-      <div class="notebook-sheet rounded-2xl border-2 border-slate-300 shadow-sm sheet-shadow overflow-hidden">
-
-        <!-- Entrada manual rápida: Concepto + Monto + Solo 2 botones (+ Agregar Ingreso / - Agregar Gasto) -->
-        <div id="barra-captura-manual" class="p-4 sm:p-5 bg-white/95 border-b-2 border-slate-300 no-print">
-          <form onsubmit="return false;" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-            <div class="sm:col-span-5">
-              <label for="nuevo-concepto" class="block text-xs font-bold text-slate-700 mb-1">
-                Concepto (escribe libremente: venta, consulta, comida, mandado, pago...)
-              </label>
-              <input type="text" id="nuevo-concepto" list="sugerencias-conceptos" autocomplete="off"
-                placeholder="Ej. Comida / Almuerzo, Venta guantes, Consulta..."
-                class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
-              <datalist id="sugerencias-conceptos">
-                <option value="Venta Guantes"></option>
-                <option value="Consulta"></option>
-                <option value="Consulta + Medicamentos"></option>
-                <option value="Pago Médico"></option>
-                <option value="Compra Algodones / Insumos"></option>
-                <option value="Comida / Almuerzo"></option>
-                <option value="Refresco / Café / Agua"></option>
-                <option value="Mandado / Caja"></option>
-              </datalist>
-            </div>
-
-            <div class="sm:col-span-2">
-              <label for="nuevo-monto" class="block text-xs font-bold text-slate-700 mb-1">Monto (L)</label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 num-col">L</span>
-                <input type="number" id="nuevo-monto" step="0.01" min="0.01" placeholder="0.00"
-                  class="w-full border border-slate-300 rounded-xl pl-7 pr-3 py-2.5 text-sm font-bold text-slate-900 bg-white num-col focus:outline-none focus:ring-2 focus:ring-teal-600" />
-              </div>
-            </div>
-
-            <div class="sm:col-span-2.5">
-              <button type="button" onclick="App.addEntry('ingreso')"
-                class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer">
-                + Agregar Ingreso
-              </button>
-            </div>
-
-            <div class="sm:col-span-2.5">
-              <button type="button" onclick="App.addEntry('gasto')"
-                class="w-full py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer">
-                - Agregar Gasto
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- Tabla del cuaderno: [ ] | Concepto | Ingreso / Activo (+) | Gasto / Negativo (-) -->
-        <div class="overflow-x-auto">
-          <table class="w-full border-collapse text-left">
-            <thead>
-              <tr class="bg-slate-100/90 text-slate-800 text-xs font-extrabold uppercase tracking-wider border-b-2 border-slate-300">
-                <th class="py-3.5 px-3 text-center w-14 border-r border-slate-200">[ ]</th>
-                <th class="py-3.5 px-4 border-r border-slate-200">Concepto</th>
-                <th class="py-3.5 px-4 text-right text-emerald-700 bg-emerald-50/70 border-r border-slate-200 w-36 sm:w-44">
-                  Ingreso / Activo (+)
-                </th>
-                <th class="py-3.5 px-4 text-right text-rose-700 bg-rose-50/70 border-r border-slate-200 w-36 sm:w-44">
-                  Gasto / Negativo (-)
-                </th>
-                <th class="py-3.5 px-2 text-center w-12 no-print" title="Quitar fila">×</th>
-              </tr>
-            </thead>
-            <tbody id="tabla-cuaderno-body" class="divide-y divide-slate-200 text-sm sm:text-base">
-              <!-- Filas dinámicas -->
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Fila rápida extra al final de la tabla para escribir directo si prefieren -->
-        <div id="fila-extra-rapida" class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 no-print">
-          <span>Escribe arriba y usa <strong>+ Agregar Ingreso</strong> o <strong>- Agregar Gasto</strong>. También puedes editar cualquier monto o concepto en la tabla.</span>
-          <button type="button" onclick="App.focusManualInput()" class="font-bold text-teal-700 hover:underline cursor-pointer">
-            + Nueva fila
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="window.print()"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-stone-300 bg-white hover:bg-stone-50"
+          >
+            Imprimir
           </button>
-        </div>
-
-        <!-- ===============================================================
-             SECCIÓN DE CIERRE AL PIE DE LA HOJA (COMO EN EL BOCETO)
-        ================================================================ -->
-        <div class="bg-slate-900 text-white p-5 sm:p-6 border-t-2 border-slate-900 space-y-5">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-700 pb-3">
-            <h2 class="text-base sm:text-lg font-extrabold tracking-wide uppercase">Cierre</h2>
-            <span id="cierre-fecha-label" class="text-xs font-semibold text-slate-300"></span>
-          </div>
-
-          <!-- Totales: Ingresos (+), Gastos (-), Neto / Saldo del Día -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="bg-slate-800/90 rounded-xl p-3.5 border border-slate-700">
-              <span class="block text-[11px] font-bold uppercase tracking-wider text-emerald-300">Total Ingresos (+)</span>
-              <span id="cierre-total-ingresos" class="text-xl sm:text-2xl font-extrabold text-emerald-400 num-col">+ L 0.00</span>
-            </div>
-
-            <div class="bg-slate-800/90 rounded-xl p-3.5 border border-slate-700">
-              <span class="block text-[11px] font-bold uppercase tracking-wider text-rose-300">Total Gastos (-)</span>
-              <span id="cierre-total-gastos" class="text-xl sm:text-2xl font-extrabold text-rose-400 num-col">- L 0.00</span>
-            </div>
-
-            <div class="bg-teal-950/90 rounded-xl p-3.5 border border-teal-700/60">
-              <span class="block text-[11px] font-bold uppercase tracking-wider text-teal-200">Neto / Saldo del Día</span>
-              <span id="cierre-saldo-neto" class="text-xl sm:text-2xl font-extrabold text-white num-col">L 0.00</span>
-            </div>
-          </div>
-
-          <!-- Cuadre opcional con dinero físico en caja + botón Guardar Cierre y Nuevo Día -->
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end pt-1">
-            <div class="md:col-span-4">
-              <label for="dinero-fisico-caja" class="block text-xs font-bold text-slate-300 mb-1">
-                Dinero físico en caja (L) — opcional
-              </label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 num-col">L</span>
-                <input type="number" id="dinero-fisico-caja" step="0.01" oninput="App.renderCuadreBox()"
-                  class="w-full rounded-xl bg-slate-800 border border-slate-600 text-white pl-7 pr-3 py-2.5 text-sm font-bold num-col focus:outline-none focus:ring-2 focus:ring-teal-400" />
-              </div>
-            </div>
-
-            <div class="md:col-span-4">
-              <span class="block text-xs font-bold text-slate-400 mb-1">Cuadre / Diferencia</span>
-              <div id="cuadre-estado-box" class="rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold num-col bg-emerald-950 text-emerald-300 border border-emerald-700">
-                Cuadra exacto (L 0.00)
-              </div>
-            </div>
-
-            <div class="md:col-span-4 no-print">
-              <button type="button" id="btn-guardar-cierre-nuevo" onclick="App.saveCloseAndPrepareNext()"
-                class="w-full py-2.5 px-4 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-sm shadow-sm transition cursor-pointer">
-                Guardar Cierre y Nuevo Día
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- -------------------------------------------------------------------
-         PESTAÑA 2: CONSOLIDADO MENSUAL
-    -------------------------------------------------------------------- -->
-    <section id="view-mensual" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm sheet-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 class="text-lg font-extrabold text-slate-900">Consolidado Mensual</h2>
-          <p class="text-xs text-slate-500">Resumen de entradas, gastos y saldo de cada día del mes.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 no-print">
-          <input type="month" id="filtro-mes" onchange="App.renderMonthly()"
-            class="border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-600" />
-          <button type="button" onclick="window.print()"
-            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
-            Imprimir Mes
+          <button
+            type="button"
+            onclick="nuevoDiaLimpio()"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-800 text-white hover:bg-stone-700"
+          >
+            Siguiente Día Limpio
           </button>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sheet-shadow">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Ingresos del Mes (+)</span>
-          <p id="mes-ingresos" class="text-2xl font-extrabold text-emerald-600 num-col mt-1">+ L 0.00</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sheet-shadow">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Gastos del Mes (-)</span>
-          <p id="mes-gastos" class="text-2xl font-extrabold text-rose-600 num-col mt-1">- L 0.00</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sheet-shadow">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Saldo Neto del Mes</span>
-          <p id="mes-neto" class="text-2xl font-extrabold text-slate-900 num-col mt-1">L 0.00</p>
-        </div>
-      </div>
+      <!-- Cuaderno -->
+      <div class="bg-white border border-stone-300 rounded-xl overflow-hidden shadow-xs">
+        <datalist id="sugerenciasConcepto">
+          <option value="Consulta médica"></option>
+          <option value="Consulta + Medicamento"></option>
+          <option value="Venta de guantes"></option>
+          <option value="Compra de algodón / insumos"></option>
+          <option value="Pago a médico"></option>
+          <option value="Comida / almuerzo"></option>
+          <option value="Agua / café / snack"></option>
+        </datalist>
 
-      <div class="bg-white rounded-2xl border border-slate-300 shadow-sm sheet-shadow overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full border-collapse text-left">
-            <thead>
-              <tr class="bg-slate-100 text-slate-700 text-xs font-extrabold uppercase tracking-wider border-b-2 border-slate-300">
-                <th class="py-3 px-4">Fecha</th>
-                <th class="py-3 px-4">Estado</th>
-                <th class="py-3 px-4 text-right text-emerald-700">Ingresos (+)</th>
-                <th class="py-3 px-4 text-right text-rose-700">Gastos (-)</th>
-                <th class="py-3 px-4 text-right">Neto Día</th>
-                <th class="py-3 px-4 text-center no-print">Ver Día</th>
-              </tr>
-            </thead>
-            <tbody id="cuerpo-mensual" class="divide-y divide-slate-200 text-sm"></tbody>
-          </table>
+        <!-- Cabecera de columnas -->
+        <div class="grid-cuaderno bg-stone-100 border-b border-stone-300 text-xs font-bold uppercase tracking-wide text-stone-700">
+          <div class="p-2.5 border-r border-stone-300 text-center">✔</div>
+          <div class="p-2.5 border-r border-stone-300">Concepto</div>
+          <div class="p-2.5 border-r border-stone-300 text-right text-emerald-700">Ingreso (+)</div>
+          <div class="p-2.5 border-r border-stone-300 text-right text-rose-700">Gasto (-)</div>
+          <div class="p-2.5 text-center">×</div>
         </div>
-        <div id="mensual-vacio" class="hidden py-10 text-center text-sm text-slate-500">
-          No hay registros en este mes.
+
+        <!-- Filas del día -->
+        <div id="filasCuaderno" class="divide-y divide-stone-200"></div>
+
+        <!-- Fila de botones encajados justo bajo Ingreso y Gasto -->
+        <div class="grid-cuaderno bg-stone-50 border-t border-stone-300 items-center no-print">
+          <div class="p-2 border-r border-stone-300"></div>
+          <div class="p-2 border-r border-stone-300 text-xs text-stone-400 italic">
+            Escribe el concepto arriba o usa los botones de su columna
+          </div>
+          <div class="p-1.5 border-r border-stone-300 flex justify-center">
+            <button
+              type="button"
+              onclick="agregarFila('ingreso')"
+              class="w-full py-2 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+            >
+              + Ingreso
+            </button>
+          </div>
+          <div class="p-1.5 border-r border-stone-300 flex justify-center">
+            <button
+              type="button"
+              onclick="agregarFila('gasto')"
+              class="w-full py-2 px-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition"
+            >
+              - Gasto
+            </button>
+          </div>
+          <div class="p-2"></div>
+        </div>
+
+        <!-- Sección de Cierre -->
+        <div class="border-t-2 border-stone-400 bg-stone-50 p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-stone-900">Cierre del Día</h2>
+            <span id="fechaCierreTexto" class="text-xs text-stone-500"></span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-white border border-stone-200 rounded-lg p-3">
+              <div class="text-xs font-semibold text-stone-500">Total Ingresos (+)</div>
+              <div id="totalIngresosDia" class="text-lg font-bold text-emerald-700 mt-0.5">L 0.00</div>
+            </div>
+            <div class="bg-white border border-stone-200 rounded-lg p-3">
+              <div class="text-xs font-semibold text-stone-500">Total Gastos (-)</div>
+              <div id="totalGastosDia" class="text-lg font-bold text-rose-700 mt-0.5">L 0.00</div>
+            </div>
+            <div class="bg-white border border-stone-200 rounded-lg p-3">
+              <div class="text-xs font-semibold text-stone-500">Neto del Sistema</div>
+              <div id="netoSistemaDia" class="text-lg font-bold text-stone-900 mt-0.5">L 0.00</div>
+            </div>
+          </div>
+
+          <!-- Cuadre vacío para llenar al contar -->
+          <div class="bg-white border border-stone-300 rounded-xl p-4 space-y-3">
+            <div class="text-sm font-bold text-stone-800">Cuadre Real (llenar al contar)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="efectivoCaja" class="block text-xs font-semibold text-stone-700 mb-1">
+                  Efectivo en caja (L)
+                </label>
+                <input
+                  id="efectivoCaja"
+                  type="number"
+                  step="0.01"
+                  placeholder=""
+                  oninput="calcularCuadre()"
+                  class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label for="montoPos" class="block text-xs font-semibold text-stone-700 mb-1">
+                  POS / Tarjeta (L)
+                </label>
+                <input
+                  id="montoPos"
+                  type="number"
+                  step="0.01"
+                  placeholder=""
+                  oninput="calcularCuadre()"
+                  class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label for="montoTransferencia" class="block text-xs font-semibold text-stone-700 mb-1">
+                  Transferencia (L)
+                </label>
+                <input
+                  id="montoTransferencia"
+                  type="number"
+                  step="0.01"
+                  placeholder=""
+                  oninput="calcularCuadre()"
+                  class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-stone-200 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-6">
+                <div>
+                  <span class="text-xs text-stone-500 block">Total Contado</span>
+                  <span id="totalContadoTexto" class="text-base font-bold text-stone-900">L 0.00</span>
+                </div>
+                <div>
+                  <span class="text-xs text-stone-500 block">Diferencia vs. Sistema</span>
+                  <span id="diferenciaTexto" class="text-base font-bold text-stone-700">L 0.00</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onclick="confirmarCierre()"
+                class="no-print px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-sm font-bold"
+              >
+                Confirmar Cierre del Día
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- -------------------------------------------------------------------
-         PESTAÑA 3: RESUMEN ANUAL
-    -------------------------------------------------------------------- -->
-    <section id="view-anual" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm sheet-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 class="text-lg font-extrabold text-slate-900">Resumen Anual (12 Meses)</h2>
-          <p class="text-xs text-slate-500">Consolidado mes a mes del año seleccionado.</p>
+    <!-- VISTA 2: CONSOLIDADO MENSUAL -->
+    <section id="vistaMensual" class="hidden space-y-4">
+      <div class="bg-white border border-stone-300 rounded-xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-lg font-bold text-stone-900">Consolidado Mensual</h2>
+          <input
+            id="mesSeleccionado"
+            type="month"
+            onchange="renderizarMensual()"
+            class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm font-medium"
+          />
         </div>
-        <div>
-          <label for="filtro-anio" class="text-xs font-bold text-slate-500 mr-2">Año:</label>
-          <select id="filtro-anio" onchange="App.renderAnnual()"
-            class="border border-slate-300 rounded-xl px-4 py-2 text-sm font-bold text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-600">
-          </select>
-        </div>
-      </div>
 
-      <div class="bg-white rounded-2xl border border-slate-300 shadow-sm sheet-shadow overflow-hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="border border-stone-200 rounded-lg p-3">
+            <div class="text-xs text-stone-500">Total Facturado / Ingresos</div>
+            <div id="mesTotalIngreso" class="text-lg font-bold text-emerald-700 mt-0.5">L 0.00</div>
+          </div>
+          <div class="border border-stone-200 rounded-lg p-3">
+            <div class="text-xs text-stone-500">Total Gastos / Deducciones</div>
+            <div id="mesTotalGasto" class="text-lg font-bold text-rose-700 mt-0.5">L 0.00</div>
+          </div>
+          <div class="border border-stone-200 rounded-lg p-3">
+            <div class="text-xs text-stone-500">Neto Acumulado del Mes</div>
+            <div id="mesTotalNeto" class="text-lg font-bold text-stone-900 mt-0.5">L 0.00</div>
+          </div>
+        </div>
+
         <div class="overflow-x-auto">
-          <table class="w-full border-collapse text-left">
+          <table class="w-full text-sm border-collapse">
             <thead>
-              <tr class="bg-slate-100 text-slate-700 text-xs font-extrabold uppercase tracking-wider border-b-2 border-slate-300">
-                <th class="py-3 px-4">Mes</th>
-                <th class="py-3 px-4 text-center">Días</th>
-                <th class="py-3 px-4 text-right text-emerald-700">Ingresos (+)</th>
-                <th class="py-3 px-4 text-right text-rose-700">Gastos (-)</th>
-                <th class="py-3 px-4 text-right">Neto Mes</th>
-                <th class="py-3 px-4 text-center">Mes</th>
+              <tr class="bg-stone-100 border-b border-stone-300 text-left text-xs uppercase text-stone-600">
+                <th class="p-2.5">Fecha</th>
+                <th class="p-2.5 text-right">Ingresos (+)</th>
+                <th class="p-2.5 text-right">Gastos (-)</th>
+                <th class="p-2.5 text-right">Neto</th>
+                <th class="p-2.5 text-right">Diferencia</th>
+                <th class="p-2.5 text-center">Acción</th>
               </tr>
             </thead>
-            <tbody id="cuerpo-anual" class="divide-y divide-slate-200 text-sm"></tbody>
-            <tfoot id="pie-anual" class="bg-slate-900 text-white font-extrabold text-sm"></tfoot>
+            <tbody id="tablaMensualBody" class="divide-y divide-stone-200"></tbody>
           </table>
         </div>
       </div>
     </section>
 
-  </main>
+    <!-- VISTA 3: RESUMEN ANUAL -->
+    <section id="vistaAnual" class="hidden space-y-4">
+      <div class="bg-white border border-stone-300 rounded-xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-lg font-bold text-stone-900">Resumen Anual</h2>
+          <select
+            id="anioSeleccionado"
+            onchange="renderizarAnual()"
+            class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm font-medium"
+          ></select>
+        </div>
 
-  <!-- Pie discreto con utilidades de prueba -->
-  <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 no-print">
-    <span>Almacenamiento local listo para <strong>Firebase Firestore</strong> (`movimientos_diarios`, `cierres_diarios`, `cierres_mensuales`).</span>
-    <div class="flex items-center gap-4">
-      <button type="button" onclick="App.loadDemo()" class="font-semibold text-teal-700 hover:underline cursor-pointer">Cargar ejemplo</button>
-      <button type="button" onclick="App.clearAll()" class="font-semibold text-rose-600 hover:underline cursor-pointer">Vaciar todo</button>
-    </div>
-  </footer>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="border border-stone-200 rounded-lg p-3">
+            <div class="text-xs text-stone-500">Ingresos Anuales</div>
+            <div id="anioTotalIngreso" class="text-lg font-bold text-emerald-700 mt-0.5">L 0.00</div>
+          </div>
+          <div class="border border-stone-200 rounded-lg p-3">
+            <div class="text-xs text-stone-500">Gastos Anuales</div>
+            <div id="anioTotalGasto" class="text-lg font-bold text-rose-700 mt-0.5">L 0.00</div>
+          </div>
+          <div class="border border-stone-200 rounded-lg p-3">
+            <div class="text-xs text-stone-500">Neto Anual</div>
+            <div id="anioTotalNeto" class="text-lg font-bold text-stone-900 mt-0.5">L 0.00</div>
+          </div>
+        </div>
 
-  <!-- =====================================================================
-       LÓGICA DE DATOS (STORAGE LISTO PARA FIREBASE) Y VISTA
-  ====================================================================== -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-stone-100 border-b border-stone-300 text-left text-xs uppercase text-stone-600">
+                <th class="p-2.5">Mes</th>
+                <th class="p-2.5 text-right">Ingresos (+)</th>
+                <th class="p-2.5 text-right">Gastos (-)</th>
+                <th class="p-2.5 text-right">Neto</th>
+              </tr>
+            </thead>
+            <tbody id="tablaAnualBody" class="divide-y divide-stone-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <script>
-    /**
-     * Capa de persistencia estructurada para migrar fácilmente a Firestore:
-     * - movimientos_diarios / {fecha} -> registros del día
-     * - cierres_diarios / {fecha} -> cierre y cuadre diario
-     * - cierres_mensuales / {YYYY-MM} -> consolidado del mes
-     */
-    const StorageService = {
-      KEYS: {
-        MOVIMIENTOS: 'clinica_movimientos_diarios_v3',
-        CIERRES_DIARIOS: 'clinica_cierres_diarios_v3',
-        CIERRES_MENSUALES: 'clinica_cierres_mensuales_v3'
-      },
+    const CLAVE_STORAGE = "clinica_cuaderno_contable_v1";
 
-      _read(key, fallback) {
-        try {
-          const raw = localStorage.getItem(key);
-          return raw ? JSON.parse(raw) : fallback;
-        } catch (err) {
-          console.error('Error leyendo storage:', err);
-          return fallback;
-        }
-      },
-
-      _write(key, val) {
-        localStorage.setItem(key, JSON.stringify(val));
-      },
-
-      // Obtiene las filas del cuaderno para una fecha (YYYY-MM-DD)
-      getDayRows(fecha) {
-        const all = this._read(this.KEYS.MOVIMIENTOS, {});
-        return Array.isArray(all[fecha]) ? all[fecha] : [];
-      },
-
-      saveDayRows(fecha, rows) {
-        const all = this._read(this.KEYS.MOVIMIENTOS, {});
-        all[fecha] = rows;
-        this._write(this.KEYS.MOVIMIENTOS, all);
-        this.recalculateMonthSummary(fecha.slice(0, 7));
-      },
-
-      getDailyClose(fecha) {
-        const closes = this._read(this.KEYS.CIERRES_DIARIOS, {});
-        return closes[fecha] || null;
-      },
-
-      saveDailyClose(fecha, closeData) {
-        const closes = this._read(this.KEYS.CIERRES_DIARIOS, {});
-        closes[fecha] = {
-          fecha,
-          mes: fecha.slice(0, 7),
-          anio: fecha.slice(0, 4),
-          cerrado: true,
-          totalIngresos: closeData.totalIngresos,
-          totalGastos: closeData.totalGastos,
-          netoDia: closeData.netoDia,
-          dineroFisico: closeData.dineroFisico,
-          diferencia: closeData.diferencia,
-          guardadoEn: new Date().toISOString()
-        };
-        this._write(this.KEYS.CIERRES_DIARIOS, closes);
-        this.recalculateMonthSummary(fecha.slice(0, 7));
-      },
-
-      reopenDay(fecha) {
-        const closes = this._read(this.KEYS.CIERRES_DIARIOS, {});
-        delete closes[fecha];
-        this._write(this.KEYS.CIERRES_DIARIOS, closes);
-        this.recalculateMonthSummary(fecha.slice(0, 7));
-      },
-
-      // Actualiza el documento consolidado del mes (cierres_mensuales / YYYY-MM)
-      recalculateMonthSummary(mesKey) {
-        const allMovs = this._read(this.KEYS.MOVIMIENTOS, {});
-        const allCloses = this._read(this.KEYS.CIERRES_DIARIOS, {});
-        const monthlySummaries = this._read(this.KEYS.CIERRES_MENSUALES, {});
-
-        const fechasSet = new Set();
-        Object.keys(allMovs).forEach(f => {
-          if (f.startsWith(mesKey) && Array.isArray(allMovs[f]) && allMovs[f].length > 0) fechasSet.add(f);
-        });
-        Object.keys(allCloses).forEach(f => {
-          if (f.startsWith(mesKey)) fechasSet.add(f);
-        });
-
-        let ingresos = 0;
-        let gastos = 0;
-
-        fechasSet.forEach(f => {
-          const rows = allMovs[f] || [];
-          rows.forEach(r => {
-            if (r.tipo === 'ingreso') ingresos = round2(ingresos + Number(r.monto || 0));
-            else gastos = round2(gastos + Number(r.monto || 0));
-          });
-        });
-
-        monthlySummaries[mesKey] = {
-          mes: mesKey,
-          diasConActividad: fechasSet.size,
-          totalIngresos: ingresos,
-          totalGastos: gastos,
-          netoMes: round2(ingresos - gastos),
-          actualizadoEn: new Date().toISOString()
-        };
-
-        this._write(this.KEYS.CIERRES_MENSUALES, monthlySummaries);
-      },
-
-      getAllMonthSummaries() {
-        return this._read(this.KEYS.CIERRES_MENSUALES, {});
-      },
-
-      clearAll() {
-        this._write(this.KEYS.MOVIMIENTOS, {});
-        this._write(this.KEYS.CIERRES_DIARIOS, {});
-        this._write(this.KEYS.CIERRES_MENSUALES, {});
-      }
-    };
-
-    function round2(n) {
-      return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    function hoyISO() {
+      const ahora = new Date();
+      const offset = ahora.getTimezoneOffset() * 60000;
+      return new Date(ahora - offset).toISOString().slice(0, 10);
     }
 
-    function formatL(val) {
-      const num = Number(val) || 0;
-      const sign = num < 0 ? '-' : '';
-      return `${sign}L ${Math.abs(num).toLocaleString('en-US', {
+    function sumarDiasISO(fechaStr, dias) {
+      const [y, m, d] = fechaStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + dias));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function formatoLempiras(valor) {
+      const num = Number(valor) || 0;
+      return "L " + num.toLocaleString("es-HN", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
-      })}`;
+      });
     }
 
-    function todayISO() {
-      const now = new Date();
-      const offset = now.getTimezoneOffset() * 60000;
-      return new Date(now.getTime() - offset).toISOString().split('T')[0];
+    function crearRegistroDia(fecha) {
+      return {
+        fecha,
+        cerrado: false,
+        filas: [
+          { id: crypto.randomUUID(), marcado: false, concepto: "", ingreso: "", gasto: "" }
+        ],
+        cuadre: {
+          efectivo: "",
+          pos: "",
+          transferencia: ""
+        }
+      };
     }
 
-    /**
-     * CONTROLADOR DE LA INTERFAZ
-     */
-    const App = {
-      currentDate: '',
-      currentTab: 'diario',
+    function leerDatos() {
+      try {
+        const raw = localStorage.getItem(CLAVE_STORAGE);
+        if (!raw) return { dias: {} };
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" && parsed.dias ? parsed : { dias: {} };
+      } catch (e) {
+        return { dias: {} };
+      }
+    }
 
-      init() {
-        this.currentDate = todayISO();
-        document.getElementById('fecha-activa').value = this.currentDate;
-        document.getElementById('filtro-mes').value = this.currentDate.slice(0, 7);
+    function escribirDatos(data) {
+      localStorage.setItem(CLAVE_STORAGE, JSON.stringify(data));
+    }
 
-        const selAnio = document.getElementById('filtro-anio');
-        const yr = new Date().getFullYear();
-        for (let y = yr - 2; y <= yr + 1; y++) {
-          const opt = document.createElement('option');
-          opt.value = String(y);
-          opt.textContent = String(y);
-          if (y === yr) opt.selected = true;
-          selAnio.appendChild(opt);
+    let db = leerDatos();
+    let fechaActiva = hoyISO();
+
+    function asegurarDia(fecha) {
+      if (!db.dias[fecha]) {
+        db.dias[fecha] = crearRegistroDia(fecha);
+        escribirDatos(db);
+      }
+      return db.dias[fecha];
+    }
+
+    function cargarDia(fecha) {
+      if (!fecha) return;
+      fechaActiva = fecha;
+      document.getElementById("fechaActual").value = fechaActiva;
+      document.getElementById("fechaCierreTexto").textContent = "Fecha: " + fechaActiva;
+
+      const dia = asegurarDia(fechaActiva);
+      const badge = document.getElementById("estadoDiaBadge");
+      if (dia.cerrado) {
+        badge.textContent = "Cerrado";
+        badge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-800 text-white";
+      } else {
+        badge.textContent = "Abierto";
+        badge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800";
+      }
+
+      document.getElementById("efectivoCaja").value = dia.cuadre?.efectivo ?? "";
+      document.getElementById("montoPos").value = dia.cuadre?.pos ?? "";
+      document.getElementById("montoTransferencia").value = dia.cuadre?.transferencia ?? "";
+
+      renderizarFilas();
+      recalcularTotales();
+    }
+
+    function renderizarFilas() {
+      const dia = asegurarDia(fechaActiva);
+      const contenedor = document.getElementById("filasCuaderno");
+      contenedor.innerHTML = "";
+
+      dia.filas.forEach((fila) => {
+        const row = document.createElement("div");
+        row.className = "grid-cuaderno items-center bg-white hover:bg-stone-50";
+
+        row.innerHTML = `
+          <div class="p-2 border-r border-stone-200 flex justify-center">
+            <input
+              type="checkbox"
+              ${fila.marcado ? "checked" : ""}
+              onchange="actualizarFila('${fila.id}', 'marcado', this.checked)"
+              class="w-4 h-4 accent-stone-900 cursor-pointer"
+            />
+          </div>
+          <div class="p-1.5 border-r border-stone-200">
+            <input
+              type="text"
+              list="sugerenciasConcepto"
+              value="${escaparAtributo(fila.concepto)}"
+              placeholder="Escribe concepto..."
+              oninput="actualizarFila('${fila.id}', 'concepto', this.value)"
+              class="w-full px-2 py-1 text-sm bg-transparent focus:bg-amber-50 focus:outline-none rounded"
+            />
+          </div>
+          <div class="p-1.5 border-r border-stone-200">
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value="${fila.ingreso}"
+              placeholder="0.00"
+              oninput="actualizarFila('${fila.id}', 'ingreso', this.value)"
+              class="w-full px-2 py-1 text-sm text-right font-semibold text-emerald-700 bg-transparent focus:bg-emerald-50 focus:outline-none rounded"
+            />
+          </div>
+          <div class="p-1.5 border-r border-stone-200">
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value="${fila.gasto}"
+              placeholder="0.00"
+              oninput="actualizarFila('${fila.id}', 'gasto', this.value)"
+              class="w-full px-2 py-1 text-sm text-right font-semibold text-rose-700 bg-transparent focus:bg-rose-50 focus:outline-none rounded"
+            />
+          </div>
+          <div class="p-1.5 flex justify-center no-print">
+            <button
+              type="button"
+              onclick="eliminarFila('${fila.id}')"
+              title="Eliminar fila"
+              class="text-stone-400 hover:text-rose-600 font-bold text-base px-1.5"
+            >
+              ×
+            </button>
+          </div>
+        `;
+
+        contenedor.appendChild(row);
+      });
+    }
+
+    function escaparAtributo(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function agregarFila(tipo) {
+      const dia = asegurarDia(fechaActiva);
+      dia.filas.push({
+        id: crypto.randomUUID(),
+        marcado: false,
+        concepto: "",
+        ingreso: "",
+        gasto: ""
+      });
+      escribirDatos(db);
+      renderizarFilas();
+      recalcularTotales();
+
+      const inputs = document.querySelectorAll("#filasCuaderno > div:last-child input");
+      if (inputs.length >= 4) {
+        if (tipo === "ingreso") {
+          inputs[2].focus();
+        } else if (tipo === "gasto") {
+          inputs[3].focus();
+        } else {
+          inputs[1].focus();
         }
+      }
+    }
 
-        if (!localStorage.getItem('clinica_cuaderno_init_v3')) {
-          this.seedDemo();
-          localStorage.setItem('clinica_cuaderno_init_v3', '1');
+    function actualizarFila(id, campo, valor) {
+      const dia = asegurarDia(fechaActiva);
+      const fila = dia.filas.find((f) => f.id === id);
+      if (!fila) return;
+      fila[campo] = valor;
+      escribirDatos(db);
+      if (campo === "ingreso" || campo === "gasto") {
+        recalcularTotales();
+      }
+    }
+
+    function eliminarFila(id) {
+      const dia = asegurarDia(fechaActiva);
+      dia.filas = dia.filas.filter((f) => f.id !== id);
+      if (dia.filas.length === 0) {
+        dia.filas.push({ id: crypto.randomUUID(), marcado: false, concepto: "", ingreso: "", gasto: "" });
+      }
+      escribirDatos(db);
+      renderizarFilas();
+      recalcularTotales();
+    }
+
+    function obtenerTotalesDia(dia) {
+      let ingresos = 0;
+      let gastos = 0;
+      (dia.filas || []).forEach((f) => {
+        ingresos += Number(f.ingreso) || 0;
+        gastos += Number(f.gasto) || 0;
+      });
+      return {
+        ingresos,
+        gastos,
+        neto: ingresos - gastos
+      };
+    }
+
+    function recalcularTotales() {
+      const dia = asegurarDia(fechaActiva);
+      const { ingresos, gastos, neto } = obtenerTotalesDia(dia);
+
+      document.getElementById("totalIngresosDia").textContent = formatoLempiras(ingresos);
+      document.getElementById("totalGastosDia").textContent = formatoLempiras(gastos);
+      document.getElementById("netoSistemaDia").textContent = formatoLempiras(neto);
+
+      calcularCuadre();
+    }
+
+    function calcularCuadre() {
+      const dia = asegurarDia(fechaActiva);
+      const { neto } = obtenerTotalesDia(dia);
+
+      const efRaw = document.getElementById("efectivoCaja").value;
+      const posRaw = document.getElementById("montoPos").value;
+      const trRaw = document.getElementById("montoTransferencia").value;
+
+      dia.cuadre = {
+        efectivo: efRaw,
+        pos: posRaw,
+        transferencia: trRaw
+      };
+      escribirDatos(db);
+
+      const contado = (Number(efRaw) || 0) + (Number(posRaw) || 0) + (Number(trRaw) || 0);
+      const diferencia = contado - neto;
+
+      document.getElementById("totalContadoTexto").textContent = formatoLempiras(contado);
+      const difEl = document.getElementById("diferenciaTexto");
+      difEl.textContent = formatoLempiras(diferencia);
+
+      if (Math.abs(diferencia) < 0.005) {
+        difEl.className = "text-base font-bold text-emerald-700";
+      } else if (diferencia > 0) {
+        difEl.className = "text-base font-bold text-blue-700";
+      } else {
+        difEl.className = "text-base font-bold text-rose-700";
+      }
+    }
+
+    function confirmarCierre() {
+      calcularCuadre();
+      const dia = asegurarDia(fechaActiva);
+      dia.cerrado = true;
+      escribirDatos(db);
+      cargarDia(fechaActiva);
+      alert("Cierre guardado para el día " + fechaActiva + ".");
+    }
+
+    function nuevoDiaLimpio() {
+      const siguiente = sumarDiasISO(fechaActiva, 1);
+      if (!db.dias[siguiente]) {
+        db.dias[siguiente] = crearRegistroDia(siguiente);
+        escribirDatos(db);
+      }
+      cargarDia(siguiente);
+    }
+
+    function cambiarVista(vista) {
+      document.getElementById("vistaDiario").classList.toggle("hidden", vista !== "diario");
+      document.getElementById("vistaMensual").classList.toggle("hidden", vista !== "mensual");
+      document.getElementById("vistaAnual").classList.toggle("hidden", vista !== "anual");
+
+      const botones = {
+        diario: document.getElementById("tabDiario"),
+        mensual: document.getElementById("tabMensual"),
+        anual: document.getElementById("tabAnual")
+      };
+
+      Object.entries(botones).forEach(([key, btn]) => {
+        if (key === vista) {
+          btn.className = "px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-900 text-white";
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200";
         }
+      });
 
-        this.renderDaily();
-      },
+      if (vista === "mensual") {
+        if (!document.getElementById("mesSeleccionado").value) {
+          document.getElementById("mesSeleccionado").value = fechaActiva.slice(0, 7);
+        }
+        renderizarMensual();
+      } else if (vista === "anual") {
+        poblarAnios();
+        renderizarAnual();
+      } else {
+        cargarDia(fechaActiva);
+      }
+    }
 
-      seedDemo() {
-        StorageService.clearAll();
-        const hoy = todayISO();
-        const d1 = new Date();
-        d1.setDate(d1.getDate() - 1);
-        const ayer = new Date(d1.getTime() - d1.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+    function renderizarMensual() {
+      const mes = document.getElementById("mesSeleccionado").value || fechaActiva.slice(0, 7);
+      const tbody = document.getElementById("tablaMensualBody");
+      tbody.innerHTML = "";
 
-        // Día de ayer ya cerrado
-        StorageService.saveDayRows(ayer, [
-          { id: 'd1', checked: true, concepto: 'Venta Guantes', tipo: 'ingreso', monto: 100 },
-          { id: 'd2', checked: true, concepto: 'Consulta + Medicamentos', tipo: 'ingreso', monto: 3000 },
-          { id: 'd3', checked: true, concepto: 'Pago Médico', tipo: 'gasto', monto: 1000 },
-          { id: 'd4', checked: true, concepto: 'Comida / Almuerzo', tipo: 'gasto', monto: 150 }
-        ]);
-        StorageService.saveDailyClose(ayer, {
-          totalIngresos: 3100,
-          totalGastos: 1150,
-          netoDia: 1950,
-          dineroFisico: 1950,
-          diferencia: 0
-        });
+      const fechasMes = Object.keys(db.dias)
+        .filter((f) => f.startsWith(mes))
+        .sort();
 
-        // Día de hoy abierto para anotar manual al instante
-        StorageService.saveDayRows(hoy, [
-          { id: 'h1', checked: true, concepto: 'Venta Guantes', tipo: 'ingreso', monto: 100 },
-          { id: 'h2', checked: true, concepto: 'Consulta + Medicamentos', tipo: 'ingreso', monto: 3000 },
-          { id: 'h3', checked: false, concepto: 'Comida / Almuerzo (de caja)', tipo: 'gasto', monto: 120 }
-        ]);
-      },
+      let totalIng = 0;
+      let totalGas = 0;
 
-      loadDemo() {
-        this.seedDemo();
-        this.currentDate = todayISO();
-        document.getElementById('fecha-activa').value = this.currentDate;
-        this.refreshTab();
-        this.toast('Ejemplo cargado');
-      },
+      fechasMes.forEach((f) => {
+        const dia = db.dias[f];
+        const { ingresos, gastos, neto } = obtenerTotalesDia(dia);
+        const contado =
+          (Number(dia.cuadre?.efectivo) || 0) +
+          (Number(dia.cuadre?.pos) || 0) +
+          (Number(dia.cuadre?.transferencia) || 0);
+        const dif = contado - neto;
 
-      clearAll() {
-        StorageService.clearAll();
-        this.refreshTab();
-        this.toast('Todo vaciado');
-      },
+        totalIng += ingresos;
+        totalGas += gastos;
 
-      switchTab(tab) {
-        this.currentTab = tab;
-        ['diario', 'mensual', 'anual'].forEach(t => {
-          document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-          const btn = document.getElementById(`tab-${t}`);
-          if (t === tab) {
-            btn.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-teal-700 shadow-sm cursor-pointer';
-          } else {
-            btn.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="p-2.5 font-medium">${f}</td>
+          <td class="p-2.5 text-right text-emerald-700 font-semibold">${formatoLempiras(ingresos)}</td>
+          <td class="p-2.5 text-right text-rose-700 font-semibold">${formatoLempiras(gastos)}</td>
+          <td class="p-2.5 text-right font-bold">${formatoLempiras(neto)}</td>
+          <td class="p-2.5 text-right">${formatoLempiras(dif)}</td>
+          <td class="p-2.5 text-center">
+            <button
+              type="button"
+              onclick="abrirFechaDesdeReporte('${f}')"
+              class="px-2.5 py-1 rounded bg-stone-100 hover:bg-stone-200 text-xs font-semibold"
+            >
+              Abrir
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if (fechasMes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-stone-400">Sin movimientos registrados en este mes.</td></tr>`;
+      }
+
+      document.getElementById("mesTotalIngreso").textContent = formatoLempiras(totalIng);
+      document.getElementById("mesTotalGasto").textContent = formatoLempiras(totalGas);
+      document.getElementById("mesTotalNeto").textContent = formatoLempiras(totalIng - totalGas);
+    }
+
+    function abrirFechaDesdeReporte(fecha) {
+      cambiarVista("diario");
+      cargarDia(fecha);
+    }
+
+    function poblarAnios() {
+      const sel = document.getElementById("anioSeleccionado");
+      const aniosSet = new Set([fechaActiva.slice(0, 4)]);
+      Object.keys(db.dias).forEach((f) => aniosSet.add(f.slice(0, 4)));
+      const anios = Array.from(aniosSet).sort().reverse();
+      const actual = sel.value || fechaActiva.slice(0, 4);
+
+      sel.innerHTML = "";
+      anios.forEach((a) => {
+        const opt = document.createElement("option");
+        opt.value = a;
+        opt.textContent = a;
+        sel.appendChild(opt);
+      });
+      sel.value = anios.includes(actual) ? actual : anios[0];
+    }
+
+    function renderizarAnual() {
+      const anio = document.getElementById("anioSeleccionado").value || fechaActiva.slice(0, 4);
+      const nombresMeses = [
+        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+      ];
+
+      const tbody = document.getElementById("tablaAnualBody");
+      tbody.innerHTML = "";
+
+      let totalAnualIng = 0;
+      let totalAnualGas = 0;
+
+      for (let i = 0; i < 12; i++) {
+        const mesStr = `${anio}-${String(i + 1).padStart(2, "0")}`;
+        let ingMes = 0;
+        let gasMes = 0;
+
+        Object.keys(db.dias).forEach((f) => {
+          if (f.startsWith(mesStr)) {
+            const tot = obtenerTotalesDia(db.dias[f]);
+            ingMes += tot.ingresos;
+            gasMes += tot.gastos;
           }
         });
-        this.refreshTab();
-      },
 
-      refreshTab() {
-        if (this.currentTab === 'diario') this.renderDaily();
-        if (this.currentTab === 'mensual') this.renderMonthly();
-        if (this.currentTab === 'anual') this.renderAnnual();
-      },
+        totalAnualIng += ingMes;
+        totalAnualGas += gasMes;
 
-      changeDate(val) {
-        if (!val) return;
-        this.currentDate = val;
-        this.renderDaily();
-      },
-
-      goToday() {
-        this.currentDate = todayISO();
-        document.getElementById('fecha-activa').value = this.currentDate;
-        this.renderDaily();
-      },
-
-      focusManualInput() {
-        const el = document.getElementById('nuevo-concepto');
-        if (el) el.focus();
-      },
-
-      // Agrega una fila manual como Ingreso (+) o Gasto (-)
-      addEntry(tipo) {
-        const closeObj = StorageService.getDailyClose(this.currentDate);
-        if (closeObj && closeObj.cerrado) {
-          this.toast('Este día ya está cerrado. Reábrelo para editar.', 'error');
-          return;
-        }
-
-        const conceptoInput = document.getElementById('nuevo-concepto');
-        const montoInput = document.getElementById('nuevo-monto');
-
-        const concepto = conceptoInput.value.trim();
-        const monto = parseFloat(montoInput.value);
-
-        if (!concepto) {
-          this.toast('Escribe el concepto (ej. Venta guantes, Comida, Consulta)', 'error');
-          conceptoInput.focus();
-          return;
-        }
-        if (isNaN(monto) || monto <= 0) {
-          this.toast('Escribe un monto válido mayor a 0', 'error');
-          montoInput.focus();
-          return;
-        }
-
-        const rows = StorageService.getDayRows(this.currentDate);
-        rows.push({
-          id: 'row_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          checked: false,
-          concepto,
-          tipo, // 'ingreso' (+) | 'gasto' (-)
-          monto: round2(monto)
-        });
-
-        StorageService.saveDayRows(this.currentDate, rows);
-        conceptoInput.value = '';
-        montoInput.value = '';
-        conceptoInput.focus();
-
-        this.renderDaily();
-        this.toast(tipo === 'ingreso' ? 'Ingreso (+) agregado' : 'Gasto (-) agregado');
-      },
-
-      toggleRowCheck(id) {
-        const closeObj = StorageService.getDailyClose(this.currentDate);
-        if (closeObj && closeObj.cerrado) return;
-        const rows = StorageService.getDayRows(this.currentDate);
-        const target = rows.find(r => r.id === id);
-        if (!target) return;
-        target.checked = !target.checked;
-        StorageService.saveDayRows(this.currentDate, rows);
-      },
-
-      editRowConcept(id, nuevoTexto) {
-        const closeObj = StorageService.getDailyClose(this.currentDate);
-        if (closeObj && closeObj.cerrado) return;
-        const rows = StorageService.getDayRows(this.currentDate);
-        const target = rows.find(r => r.id === id);
-        if (!target) return;
-        target.concepto = nuevoTexto.trim() || 'Sin concepto';
-        StorageService.saveDayRows(this.currentDate, rows);
-      },
-
-      editRowAmount(id, nuevoMontoStr) {
-        const closeObj = StorageService.getDailyClose(this.currentDate);
-        if (closeObj && closeObj.cerrado) return;
-        const val = parseFloat(nuevoMontoStr);
-        if (isNaN(val) || val < 0) return;
-        const rows = StorageService.getDayRows(this.currentDate);
-        const target = rows.find(r => r.id === id);
-        if (!target) return;
-        target.monto = round2(val);
-        StorageService.saveDayRows(this.currentDate, rows);
-        this.renderTotalsOnly();
-      },
-
-      deleteRow(id) {
-        const closeObj = StorageService.getDailyClose(this.currentDate);
-        if (closeObj && closeObj.cerrado) return;
-        const rows = StorageService.getDayRows(this.currentDate).filter(r => r.id !== id);
-        StorageService.saveDayRows(this.currentDate, rows);
-        this.renderDaily();
-      },
-
-      getDayTotals() {
-        const rows = StorageService.getDayRows(this.currentDate);
-        let totalIngresos = 0;
-        let totalGastos = 0;
-
-        rows.forEach(r => {
-          const m = Number(r.monto || 0);
-          if (r.tipo === 'ingreso') totalIngresos = round2(totalIngresos + m);
-          else totalGastos = round2(totalGastos + m);
-        });
-
-        const netoDia = round2(totalIngresos - totalGastos);
-        return { totalIngresos, totalGastos, netoDia };
-      },
-
-      renderTotalsOnly() {
-        const { totalIngresos, totalGastos, netoDia } = this.getDayTotals();
-        document.getElementById('cierre-total-ingresos').textContent = `+ ${formatL(totalIngresos)}`;
-        document.getElementById('cierre-total-gastos').textContent = `- ${formatL(totalGastos)}`;
-        document.getElementById('cierre-saldo-neto').textContent = formatL(netoDia);
-
-        const closeObj = StorageService.getDailyClose(this.currentDate);
-        const fisicoInput = document.getElementById('dinero-fisico-caja');
-        if ((!closeObj || !closeObj.cerrado) && document.activeElement !== fisicoInput) {
-          fisicoInput.value = netoDia.toFixed(2);
-        }
-        this.renderCuadreBox();
-      },
-
-      renderDaily() {
-        document.getElementById('fecha-activa').value = this.currentDate;
-        document.getElementById('cierre-fecha-label').textContent = `Fecha: ${this.currentDate}`;
-
-        const rows = StorageService.getDayRows(this.currentDate);
-        const closeObj = StorageService.getDailyClose(this.currentDate);
-        const isClosed = Boolean(closeObj && closeObj.cerrado);
-
-        const badge = document.getElementById('badge-estado');
-        const capturaBox = document.getElementById('barra-captura-manual');
-        const extraRow = document.getElementById('fila-extra-rapida');
-        const avisoCerrado = document.getElementById('aviso-cerrado');
-        const accionesDia = document.getElementById('acciones-dia');
-        const fisicoInput = document.getElementById('dinero-fisico-caja');
-        const btnCierre = document.getElementById('btn-guardar-cierre-nuevo');
-
-        if (isClosed) {
-          badge.className = 'mt-4 sm:mt-5 inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-slate-200 text-slate-800';
-          badge.textContent = '🔒 Día Cerrado';
-          capturaBox.classList.add('hidden');
-          extraRow.classList.add('hidden');
-          avisoCerrado.classList.remove('hidden');
-
-          const dif = round2(closeObj.diferencia || 0);
-          const difTexto = dif === 0
-            ? 'Cuadre exacto (L 0.00)'
-            : dif > 0
-              ? `Sobrante de ${formatL(dif)}`
-              : `Faltante de ${formatL(Math.abs(dif))}`;
-
-          document.getElementById('texto-aviso-cerrado').textContent =
-            `Cierre guardado (${this.currentDate}) · Neto sistema: ${formatL(closeObj.netoDia)} · Dinero físico: ${formatL(closeObj.dineroFisico)} · ${difTexto}`;
-
-          accionesDia.innerHTML = `
-            <button type="button" onclick="App.reopenCurrentDay()"
-              class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition cursor-pointer">
-              Reabrir Día
-            </button>
-            <button type="button" onclick="App.startNextCleanDay()"
-              class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold transition cursor-pointer">
-              Nuevo Día Limpio →
-            </button>
-          `;
-
-          fisicoInput.value = closeObj.dineroFisico !== null ? Number(closeObj.dineroFisico).toFixed(2) : '';
-          fisicoInput.disabled = true;
-          btnCierre.textContent = 'Cierre Guardado';
-          btnCierre.disabled = true;
-          btnCierre.className = 'w-full py-2.5 px-4 rounded-xl bg-slate-700 text-slate-400 font-bold text-sm cursor-not-allowed';
-        } else {
-          badge.className = 'mt-4 sm:mt-5 inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
-          badge.textContent = '● Día Abierto';
-          capturaBox.classList.remove('hidden');
-          extraRow.classList.remove('hidden');
-          avisoCerrado.classList.add('hidden');
-
-          accionesDia.innerHTML = `
-            <button type="button" onclick="App.startNextCleanDay()"
-              class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition cursor-pointer">
-              Nuevo Día Limpio →
-            </button>
-          `;
-
-          fisicoInput.disabled = false;
-          btnCierre.textContent = 'Guardar Cierre y Nuevo Día';
-          btnCierre.disabled = false;
-          btnCierre.className = 'w-full py-2.5 px-4 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-sm shadow-sm transition cursor-pointer';
-        }
-
-        const tbody = document.getElementById('tabla-cuaderno-body');
-        if (rows.length === 0) {
-          tbody.innerHTML = `
-            <tr>
-              <td colspan="5" class="py-10 px-4 text-center text-sm text-slate-400">
-                Hoja limpia para el día. Escribe un concepto y usa <strong>+ Agregar Ingreso</strong> o <strong>- Agregar Gasto</strong>.
-              </td>
-            </tr>
-          `;
-        } else {
-          tbody.innerHTML = rows.map(r => {
-            const isIngreso = r.tipo === 'ingreso';
-            return `
-              <tr class="h-12 hover:bg-slate-50/70 transition">
-                <td class="py-2 px-3 text-center border-r border-slate-200">
-                  <input type="checkbox" ${r.checked ? 'checked' : ''} ${isClosed ? 'disabled' : ''}
-                    onchange="App.toggleRowCheck('${r.id}')"
-                    class="w-4 h-4 rounded border-slate-400 text-teal-700 focus:ring-teal-600 cursor-pointer" />
-                </td>
-                <td class="py-2 px-4 border-r border-slate-200">
-                  <input type="text" value="${this.escapeAttr(r.concepto)}" ${isClosed ? 'disabled' : ''}
-                    onchange="App.editRowConcept('${r.id}', this.value)"
-                    class="w-full bg-transparent font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 rounded px-1.5 py-0.5" />
-                </td>
-                <td class="py-2 px-4 text-right bg-emerald-50/40 border-r border-slate-200 num-col">
-                  ${isIngreso
-                    ? `<div class="inline-flex items-center justify-end gap-1 text-emerald-700 font-bold">
-                        <span>+</span>
-                        <input type="number" step="0.01" value="${Number(r.monto).toFixed(2)}" ${isClosed ? 'disabled' : ''}
-                          onchange="App.editRowAmount('${r.id}', this.value)"
-                          class="w-24 sm:w-28 text-right bg-transparent text-emerald-700 font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded px-1" />
-                       </div>`
-                    : `<span class="text-slate-300">—</span>`
-                  }
-                </td>
-                <td class="py-2 px-4 text-right bg-rose-50/40 border-r border-slate-200 num-col">
-                  ${!isIngreso
-                    ? `<div class="inline-flex items-center justify-end gap-1 text-rose-700 font-bold">
-                        <span>-</span>
-                        <input type="number" step="0.01" value="${Number(r.monto).toFixed(2)}" ${isClosed ? 'disabled' : ''}
-                          onchange="App.editRowAmount('${r.id}', this.value)"
-                          class="w-24 sm:w-28 text-right bg-transparent text-rose-700 font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500 rounded px-1" />
-                       </div>`
-                    : `<span class="text-slate-300">—</span>`
-                  }
-                </td>
-                <td class="py-2 px-2 text-center no-print">
-                  ${!isClosed
-                    ? `<button type="button" onclick="App.deleteRow('${r.id}')" title="Quitar fila"
-                        class="text-slate-400 hover:text-rose-600 font-bold px-2 py-0.5 rounded hover:bg-rose-50 transition cursor-pointer">×</button>`
-                    : `<span class="text-slate-300 text-xs">·</span>`
-                  }
-                </td>
-              </tr>
-            `;
-          }).join('');
-        }
-
-        this.renderTotalsOnly();
-      },
-
-      renderCuadreBox() {
-        const { netoDia } = this.getDayTotals();
-        const rawFisico = parseFloat(document.getElementById('dinero-fisico-caja').value);
-        const fisico = isNaN(rawFisico) ? netoDia : round2(rawFisico);
-        const diff = round2(fisico - netoDia);
-
-        const box = document.getElementById('cuadre-estado-box');
-        if (diff === 0) {
-          box.className = 'rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold num-col bg-emerald-950 text-emerald-300 border border-emerald-700';
-          box.textContent = 'Cuadra exacto (L 0.00)';
-        } else if (diff > 0) {
-          box.className = 'rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold num-col bg-sky-950 text-sky-300 border border-sky-700';
-          box.textContent = `Sobra +${formatL(diff)}`;
-        } else {
-          box.className = 'rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold num-col bg-rose-950 text-rose-300 border border-rose-700';
-          box.textContent = `Falta ${formatL(diff)}`;
-        }
-      },
-
-      saveCloseAndPrepareNext() {
-        const { totalIngresos, totalGastos, netoDia } = this.getDayTotals();
-        const rawFisico = parseFloat(document.getElementById('dinero-fisico-caja').value);
-        const dineroFisico = isNaN(rawFisico) ? netoDia : round2(rawFisico);
-        const diferencia = round2(dineroFisico - netoDia);
-
-        StorageService.saveDailyClose(this.currentDate, {
-          totalIngresos,
-          totalGastos,
-          netoDia,
-          dineroFisico,
-          diferencia
-        });
-
-        this.toast(`Cierre del ${this.currentDate} guardado`);
-        this.startNextCleanDay();
-      },
-
-      reopenCurrentDay() {
-        StorageService.reopenDay(this.currentDate);
-        this.renderDaily();
-        this.toast('Día reabierto para editar');
-      },
-
-      startNextCleanDay() {
-        const parts = this.currentDate.split('-').map(Number);
-        const next = new Date(parts[0], parts[1] - 1, parts[2] + 1);
-        const nextISO = new Date(next.getTime() - next.getTimezoneOffset() * 60000).toISOString().split('T')[0];
-        this.currentDate = nextISO;
-        document.getElementById('fecha-activa').value = nextISO;
-        this.renderDaily();
-      },
-
-      // =================================================================
-      // CONSOLIDADO MENSUAL
-      // =================================================================
-      renderMonthly() {
-        const mes = document.getElementById('filtro-mes').value || this.currentDate.slice(0, 7);
-        document.getElementById('filtro-mes').value = mes;
-
-        const allMovs = StorageService._read(StorageService.KEYS.MOVIMIENTOS, {});
-        const allCloses = StorageService._read(StorageService.KEYS.CIERRES_DIARIOS, {});
-
-        const fechasSet = new Set();
-        Object.keys(allMovs).forEach(f => {
-          if (f.startsWith(mes) && Array.isArray(allMovs[f]) && allMovs[f].length > 0) fechasSet.add(f);
-        });
-        Object.keys(allCloses).forEach(f => {
-          if (f.startsWith(mes)) fechasSet.add(f);
-        });
-
-        const fechas = Array.from(fechasSet).sort();
-        let sumIng = 0;
-        let sumGas = 0;
-
-        const rowsHtml = fechas.map(f => {
-          const rows = allMovs[f] || [];
-          let ing = 0;
-          let gas = 0;
-          rows.forEach(r => {
-            if (r.tipo === 'ingreso') ing = round2(ing + Number(r.monto || 0));
-            else gas = round2(gas + Number(r.monto || 0));
-          });
-          const neto = round2(ing - gas);
-          sumIng = round2(sumIng + ing);
-          sumGas = round2(sumGas + gas);
-
-          const cerrado = Boolean(allCloses[f] && allCloses[f].cerrado);
-
-          return `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-4 font-bold text-slate-900 num-col whitespace-nowrap">${f}</td>
-              <td class="py-3 px-4 whitespace-nowrap">
-                ${cerrado
-                  ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-800">Cerrado</span>'
-                  : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Abierto</span>'}
-              </td>
-              <td class="py-3 px-4 text-right font-bold text-emerald-700 num-col whitespace-nowrap">+ ${formatL(ing)}</td>
-              <td class="py-3 px-4 text-right font-bold text-rose-700 num-col whitespace-nowrap">- ${formatL(gas)}</td>
-              <td class="py-3 px-4 text-right font-extrabold text-slate-900 num-col whitespace-nowrap">${formatL(neto)}</td>
-              <td class="py-3 px-4 text-center no-print">
-                <button type="button" onclick="App.openDay('${f}')"
-                  class="px-3 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition cursor-pointer">
-                  Abrir
-                </button>
-              </td>
-            </tr>
-          `;
-        });
-
-        document.getElementById('mes-ingresos').textContent = `+ ${formatL(sumIng)}`;
-        document.getElementById('mes-gastos').textContent = `- ${formatL(sumGas)}`;
-        document.getElementById('mes-neto').textContent = formatL(round2(sumIng - sumGas));
-
-        const tbody = document.getElementById('cuerpo-mensual');
-        const empty = document.getElementById('mensual-vacio');
-
-        if (rowsHtml.length === 0) {
-          tbody.innerHTML = '';
-          empty.classList.remove('hidden');
-        } else {
-          empty.classList.add('hidden');
-          tbody.innerHTML = rowsHtml.join('');
-        }
-      },
-
-      openDay(fecha) {
-        this.currentDate = fecha;
-        document.getElementById('fecha-activa').value = fecha;
-        this.switchTab('diario');
-      },
-
-      // =================================================================
-      // RESUMEN ANUAL (12 MESES)
-      // =================================================================
-      renderAnnual() {
-        const anio = document.getElementById('filtro-anio').value;
-        const meses = [
-          'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-          'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-        ];
-        const summaries = StorageService.getAllMonthSummaries();
-
-        let totalDias = 0;
-        let totalIng = 0;
-        let totalGas = 0;
-
-        const rowsHtml = meses.map((nombre, idx) => {
-          const mesKey = `${anio}-${String(idx + 1).padStart(2, '0')}`;
-          const s = summaries[mesKey] || { diasConActividad: 0, totalIngresos: 0, totalGastos: 0, netoMes: 0 };
-
-          totalDias += Number(s.diasConActividad || 0);
-          totalIng = round2(totalIng + Number(s.totalIngresos || 0));
-          totalGas = round2(totalGas + Number(s.totalGastos || 0));
-          const neto = round2((s.totalIngresos || 0) - (s.totalGastos || 0));
-
-          const active = s.diasConActividad > 0;
-
-          return `
-            <tr class="hover:bg-slate-50 transition ${!active ? 'text-slate-400' : ''}">
-              <td class="py-3 px-4 font-bold ${active ? 'text-slate-900' : ''}">${nombre}</td>
-              <td class="py-3 px-4 text-center num-col">${s.diasConActividad || 0}</td>
-              <td class="py-3 px-4 text-right font-bold ${s.totalIngresos > 0 ? 'text-emerald-700' : ''} num-col">+ ${formatL(s.totalIngresos || 0)}</td>
-              <td class="py-3 px-4 text-right font-bold ${s.totalGastos > 0 ? 'text-rose-700' : ''} num-col">- ${formatL(s.totalGastos || 0)}</td>
-              <td class="py-3 px-4 text-right font-extrabold ${active ? 'text-slate-900' : ''} num-col">${formatL(neto)}</td>
-              <td class="py-3 px-4 text-center">
-                <button type="button" onclick="App.openMonth('${mesKey}')"
-                  class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
-                  Ver
-                </button>
-              </td>
-            </tr>
-          `;
-        });
-
-        document.getElementById('cuerpo-anual').innerHTML = rowsHtml.join('');
-        document.getElementById('pie-anual').innerHTML = `
-          <tr>
-            <td class="py-3.5 px-4">TOTAL ${anio}</td>
-            <td class="py-3.5 px-4 text-center num-col">${totalDias}</td>
-            <td class="py-3.5 px-4 text-right text-emerald-400 num-col">+ ${formatL(totalIng)}</td>
-            <td class="py-3.5 px-4 text-right text-rose-400 num-col">- ${formatL(totalGas)}</td>
-            <td class="py-3.5 px-4 text-right text-white num-col">${formatL(round2(totalIng - totalGas))}</td>
-            <td class="py-3.5 px-4"></td>
-          </tr>
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="p-2.5 font-medium">${nombresMeses[i]}</td>
+          <td class="p-2.5 text-right text-emerald-700 font-semibold">${formatoLempiras(ingMes)}</td>
+          <td class="p-2.5 text-right text-rose-700 font-semibold">${formatoLempiras(gasMes)}</td>
+          <td class="p-2.5 text-right font-bold">${formatoLempiras(ingMes - gasMes)}</td>
         `;
-      },
-
-      openMonth(mesKey) {
-        document.getElementById('filtro-mes').value = mesKey;
-        this.switchTab('mensual');
-      },
-
-      escapeAttr(str) {
-        return String(str || '').replace(/"/g, '&quot;');
-      },
-
-      toast(msg, type = 'ok') {
-        const box = document.getElementById('toast-container');
-        const el = document.createElement('div');
-        el.className = `${type === 'error' ? 'bg-rose-700' : 'bg-slate-900'} text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg transition-opacity duration-300`;
-        el.textContent = msg;
-        box.appendChild(el);
-        setTimeout(() => {
-          el.style.opacity = '0';
-          setTimeout(() => el.remove(), 300);
-        }, 2500);
+        tbody.appendChild(tr);
       }
-    };
 
-    window.addEventListener('DOMContentLoaded', () => App.init());
+      document.getElementById("anioTotalIngreso").textContent = formatoLempiras(totalAnualIng);
+      document.getElementById("anioTotalGasto").textContent = formatoLempiras(totalAnualGas);
+      document.getElementById("anioTotalNeto").textContent = formatoLempiras(totalAnualIng - totalAnualGas);
+    }
+
+    // Inicialización
+    cargarDia(fechaActiva);
   </script>
 </body>
 </html>
