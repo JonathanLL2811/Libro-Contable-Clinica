@@ -3,772 +3,900 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuaderno Contable - Clínica</title>
+  <title>Contabilidad Clínica</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    .grid-cuaderno {
-      display: grid;
-      grid-template-columns: 44px minmax(0, 1fr) 140px 140px 44px;
-    }
-    @media (max-width: 640px) {
-      .grid-cuaderno {
-        grid-template-columns: 36px minmax(0, 1fr) 96px 96px 36px;
-      }
-    }
-    @media print {
-      .no-print {
-        display: none !important;
-      }
-      body {
-        background: #ffffff !important;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="bg-stone-100 text-stone-900 min-h-screen">
-  <div class="max-w-5xl mx-auto px-3 py-5">
-    <!-- Encabezado y navegación -->
-    <div class="bg-white border border-stone-300 rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-bold text-stone-900">Cuaderno Contable Diario</h1>
-        <p class="text-xs text-stone-500">Control de ingresos, gastos y cierre en Lempiras (L)</p>
+<body class="min-h-screen flex">
+  <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-60 bg-[#0b1120] text-slate-200 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 border-r border-slate-800">
+    <div>
+      <div class="px-5 py-5 border-b border-slate-800">
+        <div class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400">Sistema Contable</div>
+        <div class="text-base font-bold text-white mt-1">Clínica · Lempiras (L)</div>
       </div>
+      <nav class="p-3 space-y-1 text-sm">
+        <button data-nav="diario" onclick="setPanel('diario')" class="nav-item active w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-slate-300 hover:bg-slate-800/70"><span>Libro Diario</span><span class="text-[10px] font-mono text-slate-400">01</span></button>
+        <button data-nav="domicilio" onclick="setPanel('domicilio')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-slate-300 hover:bg-slate-800/70"><span>Domicilio</span><span class="text-[10px] font-mono text-slate-400">02</span></button>
+        <button data-nav="planilla" onclick="setPanel('planilla')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-slate-300 hover:bg-slate-800/70"><span>Planilla</span><span class="text-[10px] font-mono text-slate-400">03</span></button>
+        <button data-nav="cortes" onclick="setPanel('cortes')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-slate-300 hover:bg-slate-800/70"><span>Reportes y Cortes</span><span class="text-[10px] font-mono text-slate-400">04</span></button>
+        <button data-nav="inversiones" onclick="setPanel('inversiones')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-slate-300 hover:bg-slate-800/70"><span>Inversiones</span><span class="text-[10px] font-mono text-sky-400">05</span></button>
+        <button data-nav="especiales" onclick="setPanel('especiales')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-slate-300 hover:bg-slate-800/70"><span>Gastos Especiales</span><span class="text-[10px] font-mono text-amber-400">06</span></button>
+        <button data-nav="balance" onclick="setPanel('balance')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-slate-300 hover:bg-slate-800/70"><span>Balance Mensual</span><span class="text-[10px] font-mono text-emerald-400">Σ</span></button>
+        <button data-nav="balances" onclick="setPanel('balances')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-left text-slate-300 hover:bg-slate-800/70"><span>Todos los balances</span><span class="text-[10px] font-mono text-emerald-300">ARCH</span></button>
+      </nav>
+    </div>
+    <div class="p-4 m-3 rounded-xl bg-slate-900 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+      <div class="flex justify-between"><span>Días</span><strong id="sbDias" class="text-white font-mono">0</strong></div>
+      <div class="flex justify-between"><span>Cierres</span><strong id="sbCierres" class="text-emerald-400 font-mono">0</strong></div>
+      <div class="flex justify-between"><span>Facturas Inv.</span><strong id="sbInv" class="text-sky-400 font-mono">0</strong></div>
+      <div class="flex justify-between"><span>Balances</span><strong id="sbBalances" class="text-emerald-300 font-mono">0</strong></div>
+    </div>
+  </aside>
 
-      <div class="flex flex-wrap items-center gap-2 no-print">
-        <button
-          id="tabDiario"
-          type="button"
-          onclick="cambiarVista('diario')"
-          class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-900 text-white"
-        >
-          Cuaderno del Día
-        </button>
-        <button
-          id="tabMensual"
-          type="button"
-          onclick="cambiarVista('mensual')"
-          class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200"
-        >
-          Consolidado Mensual
-        </button>
-        <button
-          id="tabAnual"
-          type="button"
-          onclick="cambiarVista('anual')"
-          class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200"
-        >
-          Resumen Anual
-        </button>
+  <div class="flex-1 lg:pl-60 flex flex-col min-w-0">
+    <header class="app-topbar no-print sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="lg:hidden px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">Menú</button>
+        <div>
+          <h1 id="topbarTitle" class="text-base sm:text-lg font-bold text-slate-900">Libro Diario</h1>
+          <p id="topbarSub" class="text-xs text-slate-500">Registro diario, arqueo y cierre</p>
+        </div>
+      </div>
+      <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">localStorage activo</span>
+    </header>
+
+    <main class="w-full max-w-none flex-1 p-3 sm:p-5 lg:p-6 space-y-5">
+      <!-- 01. LIBRO DIARIO -->
+      <section id="panel-diario" class="surface overflow-hidden">
+        <div class="print-banner px-5 pt-4 pb-2 border-b border-slate-300"><div id="printDiarioFecha" class="text-base font-bold"></div></div>
+        <div class="toolbar px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="fechaLibro" class="text-xs font-semibold uppercase text-slate-600">Fecha</label>
+            <input id="fechaLibro" type="date" onchange="renderDiario()" class="ctrl" />
+            <span id="badgeEstado" class="badge">Abierto</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="addDiarioRow('ingreso')" class="btn btn-green">+ Ingreso</button>
+            <button onclick="addDiarioRow('gasto')" class="btn btn-red">− Egreso</button>
+            <button onclick="imprimirApartado('panel-diario')" class="btn btn-ghost">Imprimir</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse ledger-table">
+            <thead><tr><th class="py-2.5 px-2 w-11 text-center">Rev.</th><th class="py-2.5 px-3 text-left">Concepto / Factura</th><th class="py-2.5 px-3 w-36 num">Ingreso (+)</th><th class="py-2.5 px-3 w-36 num">Egreso (−)</th><th class="py-2.5 px-3 w-36 num">Saldo</th><th class="py-2.5 px-2 w-10 text-center no-print">×</th></tr></thead>
+            <tbody id="diarioBody"></tbody>
+          </table>
+        </div>
+        <div class="p-5 bg-slate-50 border-t border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-xs font-bold uppercase tracking-wider">Cierre Diario y Arqueo</h2><span id="cierreMeta" class="text-xs text-slate-500"></span></div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="kpi"><div class="kpi-lbl">Ingresos</div><div id="sumIng" class="kpi-val text-emerald-700">L 0.00</div></div>
+            <div class="kpi"><div class="kpi-lbl">Egresos</div><div id="sumGas" class="kpi-val text-rose-700">L 0.00</div></div>
+            <div class="kpi"><div class="kpi-lbl">Neto Sistema</div><div id="sumNet" class="kpi-val text-slate-900">L 0.00</div></div>
+          </div>
+          <div class="border border-slate-200 rounded-xl bg-white p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label for="arqEfectivo" class="kpi-lbl block mb-1">Efectivo (L)</label><input id="arqEfectivo" type="text" inputmode="decimal" oninput="onArqueoChange()" class="ctrl w-full num" /></div>
+              <div><label for="arqPos" class="kpi-lbl block mb-1">POS / Tarjeta (L)</label><input id="arqPos" type="text" inputmode="decimal" oninput="onArqueoChange()" class="ctrl w-full num" /></div>
+              <div><label for="arqTransfer" class="kpi-lbl block mb-1">Transferencia (L)</label><input id="arqTransfer" type="text" inputmode="decimal" oninput="onArqueoChange()" class="ctrl w-full num" /></div>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+              <div class="flex flex-wrap items-center gap-6 text-sm">
+                <div><span class="kpi-lbl block">Contado</span><span id="arqTotal" class="font-bold num">L 0.00</span></div>
+                <div><span class="kpi-lbl block">Diferencia</span><span id="arqDif" class="font-bold num">L 0.00</span></div>
+              </div>
+              <div class="flex items-center gap-2 no-print">
+                <button id="btnReabrir" onclick="reabrirDia()" class="hidden btn btn-ghost">Reabrir</button>
+                <button onclick="cerrarDia()" class="btn btn-dark">Registrar Cierre Diario</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02. DOMICILIO -->
+      <section id="panel-domicilio" class="hidden surface overflow-hidden">
+        <div class="print-banner px-5 pt-4 pb-2 border-b border-slate-300"><div id="printDomEvento" class="text-base font-bold"></div></div>
+        <div class="toolbar px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="periodoDom" class="text-xs font-semibold uppercase text-slate-600">Mes</label>
+            <input id="periodoDom" type="month" onchange="renderDomicilio()" class="ctrl" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="addDomRow()" class="btn btn-dark">+ Atención</button>
+            <button onclick="cerrarDomicilioMes()" class="btn btn-green">Registrar Corte</button>
+            <button onclick="imprimirApartado('panel-domicilio')" class="btn btn-ghost">Imprimir</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse ledger-table">
+            <thead><tr><th class="py-2.5 px-3 text-left min-w-[160px]">Paciente</th><th class="py-2.5 px-3 text-left min-w-[160px]">Enfermero</th><th class="py-2.5 px-3 w-32 num">Cobro 1–15</th><th class="py-2.5 px-3 w-32 num">Cobro 16–31</th><th class="py-2.5 px-3 w-32 num">Ingreso Total</th><th class="py-2.5 px-3 w-32 num">Pago Enf. (−)</th><th class="py-2.5 px-3 w-28 num">Seguridad (−)</th><th class="py-2.5 px-3 w-32 num">Neto Clínica</th><th class="py-2.5 px-2 w-10 text-center no-print">×</th></tr></thead>
+            <tbody id="domBody"></tbody>
+          </table>
+        </div>
+        <div class="p-5 bg-slate-50 border-t border-slate-200 space-y-3">
+          <div id="domCierreEstado" class="text-xs font-semibold text-slate-600"></div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="kpi"><div class="kpi-lbl">Cobrado</div><div id="domSumCob" class="kpi-val">L 0.00</div></div>
+            <div class="kpi"><div class="kpi-lbl">Enfermería</div><div id="domSumEnf" class="kpi-val text-rose-700">L 0.00</div></div>
+            <div class="kpi"><div class="kpi-lbl">Seguridad</div><div id="domSumSeg" class="kpi-val text-rose-700">L 0.00</div></div>
+            <div class="kpi"><div class="kpi-lbl">Neto Clínica</div><div id="domSumUtil" class="kpi-val text-emerald-700">L 0.00</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03. PLANILLA -->
+      <section id="panel-planilla" class="hidden surface overflow-hidden">
+        <div class="print-banner px-5 pt-4 pb-2 border-b border-slate-300"><div id="printPlanillaMeta" class="text-base font-bold"></div></div>
+        <div class="toolbar px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="periodoPlanilla" class="text-xs font-semibold uppercase text-slate-600">Mes</label>
+            <input id="periodoPlanilla" type="month" onchange="renderPlanilla()" class="ctrl" />
+            <span class="text-xs text-slate-500">Catálogo compartido entre Q1 y Q2; al cambiar de mes solo se limpian los días trabajados.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="addEmpleadoRow()" class="btn btn-dark">+ Empleado</button>
+            <button onclick="imprimirApartado('panel-planilla')" class="btn btn-ghost">Imprimir</button>
+          </div>
+        </div>
+        <div class="p-4 grid grid-cols-1 2xl:grid-cols-2 gap-4 bg-slate-50/60">
+          <div class="border border-slate-200 rounded-xl bg-white overflow-hidden flex flex-col">
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold uppercase">Quincena 1 (1–15)</div>
+              <div class="flex items-center gap-2 no-print">
+                <label for="valorDiaQ1" class="text-[10px] font-bold uppercase text-emerald-900">Valor día</label>
+                <input id="valorDiaQ1" type="text" inputmode="decimal" oninput="onValorDiaChange('q1')" placeholder="0.00" class="w-20 ctrl num bg-emerald-50/60" />
+                <button onclick="guardarPlanillaQuincena('q1')" class="btn btn-green py-1">Guardar Q1</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto flex-1"><table class="w-full border-collapse ledger-table"><thead><tr id="planillaHeadQ1"></tr></thead><tbody id="planillaBodyQ1"></tbody></table></div>
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-between text-xs"><span id="estadoQ1" class="text-slate-600"></span><strong class="text-emerald-700 num">Q1: <span id="totalQ1">L 0.00</span></strong></div>
+          </div>
+          <div class="border border-slate-200 rounded-xl bg-white overflow-hidden flex flex-col">
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold uppercase">Quincena 2 (16–Fin)</div>
+              <div class="flex items-center gap-2 no-print">
+                <label for="valorDiaQ2" class="text-[10px] font-bold uppercase text-emerald-900">Valor día</label>
+                <input id="valorDiaQ2" type="text" inputmode="decimal" oninput="onValorDiaChange('q2')" placeholder="0.00" class="w-20 ctrl num bg-emerald-50/60" />
+                <button onclick="guardarPlanillaQuincena('q2')" class="btn btn-green py-1">Guardar Q2</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto flex-1"><table class="w-full border-collapse ledger-table"><thead><tr id="planillaHeadQ2"></tr></thead><tbody id="planillaBodyQ2"></tbody></table></div>
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-between text-xs"><span id="estadoQ2" class="text-slate-600"></span><strong class="text-emerald-700 num">Q2: <span id="totalQ2">L 0.00</span></strong></div>
+          </div>
+        </div>
+        <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
+          <div class="text-xs text-slate-600">Enviado a Balance (Pago Planilla): <strong id="planillaEnviadaBalance" class="text-slate-900">L 0.00</strong></div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2"><div class="kpi-lbl text-emerald-900">Total Mes (Q1 + Q2)</div><div id="planillaTotalMes" class="text-lg font-bold text-emerald-700 num">L 0.00</div></div>
+        </div>
+      </section>
+
+      <!-- 04. REPORTES Y CORTES -->
+      <section id="panel-cortes" class="hidden surface overflow-hidden">
+        <div class="print-banner px-5 pt-4 pb-2 border-b border-slate-300"><div id="printCorteMeta" class="text-base font-bold"></div></div>
+        <div class="toolbar px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="tipoReporte" onchange="renderCortes()" class="ctrl font-medium"><option value="diario">Libro Diario</option><option value="domicilio">Domicilio</option></select>
+            <input id="mesCorte" type="month" onchange="renderCortes()" class="ctrl" />
+            <select id="rangoCorte" onchange="renderCortes()" class="ctrl"><option value="mensual">Mensual</option><option value="semanal_1">Sem 1</option><option value="semanal_2">Sem 2</option><option value="semanal_3">Sem 3</option><option value="semanal_4">Sem 4</option><option value="q1">Q1</option><option value="q2">Q2</option></select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="imprimirApartado('panel-cortes')" class="btn btn-ghost">Imprimir Corte</button>
+            <button onclick="imprimirAmbosReportes()" class="btn btn-dark">Imprimir Ambos</button>
+          </div>
+        </div>
+        <div id="wrapCorteDiario" class="overflow-x-auto"><table class="w-full border-collapse ledger-table"><thead><tr><th class="py-2.5 px-3 text-left">Fecha</th><th class="py-2.5 px-3 text-left">Estado</th><th class="py-2.5 px-3 num">Ingresos</th><th class="py-2.5 px-3 num">Egresos</th><th class="py-2.5 px-3 num">Neto</th><th class="py-2.5 px-3 num">Contado</th><th class="py-2.5 px-3 num">Diferencia</th><th class="py-2.5 px-3 text-center no-print">PDF</th></tr></thead><tbody id="cortesDiarioBody"></tbody></table></div>
+        <div id="wrapCorteDom" class="hidden overflow-x-auto"><table class="w-full border-collapse ledger-table"><thead><tr><th class="py-2.5 px-3 text-left">Corte</th><th class="py-2.5 px-3 text-left">Registrado</th><th class="py-2.5 px-3 num">Cobrado</th><th class="py-2.5 px-3 num">Enfermería</th><th class="py-2.5 px-3 num">Seguridad</th><th class="py-2.5 px-3 num">Neto Clínica</th><th class="py-2.5 px-3 text-center no-print">PDF</th></tr></thead><tbody id="cortesDomBody"></tbody></table></div>
+        <div class="p-5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="kpi"><div id="lblCorte1" class="kpi-lbl">Ingresos</div><div id="corteVal1" class="kpi-val text-emerald-700">L 0.00</div></div>
+          <div class="kpi"><div id="lblCorte2" class="kpi-lbl">Egresos</div><div id="corteVal2" class="kpi-val text-rose-700">L 0.00</div></div>
+          <div class="kpi"><div id="lblCorte3" class="kpi-lbl">Neto</div><div id="corteVal3" class="kpi-val">L 0.00</div></div>
+          <div class="kpi"><div id="lblCorte4" class="kpi-lbl">Diferencia</div><div id="corteVal4" class="kpi-val">L 0.00</div></div>
+        </div>
+      </section>
+
+      <!-- 05. INVERSIONES -->
+      <section id="panel-inversiones" class="hidden surface overflow-hidden">
+        <div class="print-banner px-5 pt-4 pb-2 border-b border-slate-300"><div id="printInvMeta" class="text-base font-bold"></div></div>
+        <div class="toolbar px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="mesInv" class="text-xs font-semibold uppercase text-slate-600">Mes</label>
+            <input id="mesInv" type="month" onchange="renderInversiones()" class="ctrl" />
+            <span id="invEstadoMsg" class="text-xs text-slate-500"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="abrirModalFactura()" class="btn btn-dark">+ Agregar factura</button>
+            <button onclick="imprimirApartado('panel-inversiones')" class="btn btn-ghost">Imprimir</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse ledger-table">
+            <thead><tr><th class="py-2.5 px-3 text-left">Fecha</th><th class="py-2.5 px-3 text-left">Nº Factura</th><th class="py-2.5 px-3 text-left">Proveedor</th><th class="py-2.5 px-3 text-left">Detalle / Insumos</th><th class="py-2.5 px-3 text-left">Estado</th><th class="py-2.5 px-3 w-36 num">Total (L)</th><th class="py-2.5 px-3 w-40 text-center no-print">Acciones</th></tr></thead>
+            <tbody id="invDiarioBody"></tbody>
+          </table>
+        </div>
+        <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
+          <div class="text-xs text-slate-600">Facturas registradas en el mes: <strong id="invCount" class="text-slate-900">0</strong></div>
+          <div class="bg-sky-50 border border-sky-200 rounded-xl px-5 py-2.5"><div class="kpi-lbl text-sky-900">Total Invertido</div><div id="invTotalMes" class="text-xl font-bold text-sky-800 num">L 0.00</div></div>
+        </div>
+      </section>
+
+      <!-- 06. GASTOS ESPECIALES -->
+      <section id="panel-especiales" class="hidden surface overflow-hidden">
+        <div class="print-banner px-5 pt-4 pb-2 border-b border-slate-300"><div id="printEspMeta" class="text-base font-bold"></div></div>
+        <div class="toolbar px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="mesEsp" class="text-xs font-semibold uppercase text-slate-600">Mes</label>
+            <input id="mesEsp" type="month" onchange="renderEspeciales()" class="ctrl" />
+            <span class="text-xs text-slate-500">Solo lo del mes (contado pagado en el mes y cuotas vigentes no liquidadas) entra al Balance.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="abrirModalEspecial()" class="btn btn-dark">+ Agregar gasto</button>
+            <button onclick="imprimirApartado('panel-especiales')" class="btn btn-ghost">Imprimir</button>
+          </div>
+        </div>
+        <div id="espCardsGrid" class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 bg-slate-50/70"></div>
+        <div class="px-5 py-4 bg-white border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="kpi"><div class="kpi-lbl">Contado Pagado (Mes)</div><div id="espSumContado" class="kpi-val text-slate-900">L 0.00</div></div>
+          <div class="kpi border-amber-200 bg-amber-50/40"><div class="kpi-lbl text-amber-900">Cuotas Vigentes (Mes)</div><div id="espSumCuotasMes" class="kpi-val text-amber-700">L 0.00</div></div>
+          <div class="kpi border-rose-200 bg-rose-50/30"><div class="kpi-lbl text-rose-900">Saldo Pendiente Total</div><div id="espSumPendiente" class="kpi-val text-rose-700">L 0.00</div></div>
+        </div>
+      </section>
+
+      <!-- 07. BALANCE MENSUAL -->
+      <section id="panel-balance" class="hidden surface overflow-hidden">
+        <div class="print-banner px-5 pt-4 pb-2 border-b border-slate-300"><div id="printBalanceMes" class="text-base font-bold"></div></div>
+        <div class="toolbar px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <input id="mesBalance" type="month" onchange="renderBalance()" class="ctrl" />
+            <span id="balEstadoGuardado" class="text-xs text-slate-500"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="guardarBalanceCerrado()" class="btn btn-green">Guardar balance</button>
+            <button onclick="imprimirApartado('panel-balance')" class="btn btn-ghost">Imprimir</button>
+          </div>
+        </div>
+        <div class="p-5 grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <div class="border border-slate-200 rounded-xl bg-white p-4 space-y-2.5 text-sm">
+            <div class="text-xs font-bold uppercase text-slate-700 pb-2 border-b border-slate-100">Estado de Resultados</div>
+            <div class="flex justify-between"><span>Neto Libro Diario</span><span id="balLibroNet" class="font-semibold num">L 0.00</span></div>
+            <div class="flex justify-between"><span>Neto Clínica Domicilio</span><span id="balDomUtil" class="font-semibold text-emerald-700 num">L 0.00</span></div>
+            <div class="flex justify-between items-center">
+              <span>Cobros Adelantados</span>
+              <input id="balAdel" type="text" inputmode="decimal" oninput="onBalanceMetaChange()" class="w-36 ctrl num no-print" />
+              <span id="balAdelPrint" class="hidden print-only font-semibold num">L 0.00</span>
+            </div>
+            <div class="flex justify-between pt-2 border-t border-slate-100"><span>Menos: Pago Planilla (Q1 + Q2)</span><span id="balPlanilla" class="font-semibold text-rose-700 num">L 0.00</span></div>
+            <div class="flex justify-between"><span>Menos: Gastos Fijos</span><span id="balFijos" class="font-semibold text-rose-700 num">L 0.00</span></div>
+            <div class="flex justify-between items-center gap-2">
+              <span class="inline-flex items-center gap-2">
+                <span>Menos: Gastos Especiales</span>
+                <button type="button" onclick="irAGastosEspecialesDesdeBalance()" class="no-print text-xs font-semibold text-amber-800 hover:underline">Ver detalle →</button>
+              </span>
+              <span id="balEspeciales" class="font-semibold text-amber-700 num">L 0.00</span>
+            </div>
+            <div class="flex justify-between pt-3 border-t-2 border-slate-900 text-base font-bold"><span>Utilidad / Pérdida Neta</span><span id="balUtilNeta" class="num">L 0.00</span></div>
+          </div>
+          <div class="border border-slate-200 rounded-xl bg-white p-4 space-y-3 text-sm">
+            <div class="text-xs font-bold uppercase text-slate-700 pb-2 border-b border-slate-100">Saldos en Bancos</div>
+            <div id="bancosGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div class="flex justify-between pt-3 border-t-2 border-slate-900 text-base font-bold"><span>Total Bancos</span><span id="balBancosTot" class="num">L 0.00</span></div>
+          </div>
+        </div>
+        <div class="px-5 pb-5 space-y-3">
+          <div class="flex items-center justify-between"><h3 class="text-xs font-bold uppercase">Gastos Fijos</h3><button onclick="addFijoRow()" class="btn btn-dark no-print">+ Gasto Fijo</button></div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="w-full border-collapse ledger-table"><thead><tr><th class="py-2 px-3 text-left">Rubro</th><th class="py-2 px-3 text-left">Detalle</th><th class="py-2 px-3 w-36 num">Monto (L)</th><th class="py-2 px-2 w-10 text-center no-print">×</th></tr></thead><tbody id="fijosBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- 08. TODOS LOS BALANCES (ARCHIVO HISTÓRICO) -->
+      <section id="panel-balances" class="hidden surface overflow-hidden">
+        <div class="print-banner px-5 pt-4 pb-2 border-b border-slate-300"><div id="printBalancesMeta" class="text-base font-bold"></div></div>
+        <div class="toolbar px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label for="filtroAnioBal" class="text-xs font-semibold uppercase text-slate-600">Año</label>
+            <select id="filtroAnioBal" onchange="renderTodosBalances()" class="ctrl"></select>
+            <label for="filtroMesBal" class="text-xs font-semibold uppercase text-slate-600">Mes</label>
+            <select id="filtroMesBal" onchange="renderTodosBalances()" class="ctrl">
+              <option value="">Todos</option>
+              <option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option>
+              <option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option>
+              <option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option>
+              <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+            </select>
+          </div>
+          <button onclick="imprimirApartado('panel-balances')" class="btn btn-ghost no-print">Imprimir archivo</button>
+        </div>
+        <div id="todosBalancesGrid" class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 bg-slate-50/70"></div>
+      </section>
+
+      <div id="comboPrintArea" class="combo-print-section space-y-6"></div>
+    </main>
+  </div>
+
+  <!-- MODAL FACTURA DIGITAL -->
+  <div id="modalFactura" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5 no-print">
+    <div class="surface w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5"><span id="modalFacturaTitulo" class="text-sm font-bold">Nueva Factura</span><span id="modalFacturaBadge" class="badge">Abierta</span></div>
+        <div class="flex items-center gap-2">
+          <button id="btnModalCerrar" onclick="toggleCerrarModalFactura()" class="btn btn-ghost py-1">Cerrar factura</button>
+          <button onclick="cerrarModalFactura()" class="btn btn-ghost py-1">Cancelar</button>
+          <button id="btnModalGuardar" onclick="guardarModalFactura()" class="btn btn-green py-1">Guardar factura</button>
+        </div>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div><label class="kpi-lbl block mb-1">Proveedor / Vendedor</label><input id="mProveedor" class="ctrl w-full" placeholder="Nombre o razón social" /></div>
+          <div><label class="kpi-lbl block mb-1">RTN Proveedor</label><input id="mRtn" class="ctrl w-full font-mono" placeholder="0801-0000-000000" /></div>
+          <div><label class="kpi-lbl block mb-1">Dirección / Teléfono</label><input id="mDireccion" class="ctrl w-full" placeholder="Dirección · Tel." /></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div><label class="kpi-lbl block mb-1">Nº de Factura</label><input id="mNumero" class="ctrl w-full font-mono" placeholder="000-001-01-00000001" /></div>
+          <div><label class="kpi-lbl block mb-1">Fecha Emisión</label><input id="mFecha" type="date" class="ctrl w-full" /></div>
+          <div><label class="kpi-lbl block mb-1">CAI</label><input id="mCai" class="ctrl w-full font-mono" placeholder="XXXX-XXXX-XXXX-XXXX" /></div>
+          <div><label class="kpi-lbl block mb-1">Límite Emisión</label><input id="mLimite" type="date" class="ctrl w-full" /></div>
+          <div><label class="kpi-lbl block mb-1">Condición</label><select id="mCondicion" class="ctrl w-full"><option value="Contado">Contado</option><option value="Crédito">Crédito</option><option value="Transferencia">Transferencia</option></select></div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div><label class="kpi-lbl block mb-1">Comprador / Clínica</label><input id="mComprador" class="ctrl w-full" placeholder="Clínica" /></div>
+          <div><label class="kpi-lbl block mb-1">RTN Comprador / Orden</label><input id="mRtnComp" class="ctrl w-full font-mono" placeholder="Opcional" /></div>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-xs font-bold uppercase text-slate-700">Detalle de Insumos</span>
+          <button id="btnModalAddItem" onclick="addModalItem()" class="btn btn-ghost py-1">+ Agregar renglón</button>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full border-collapse ledger-table">
+            <thead><tr><th class="py-2 px-2 w-20 num">Cant.</th><th class="py-2 px-3 text-left">Descripción / Insumo</th><th class="py-2 px-3 w-32 num">P. Unit. (L)</th><th class="py-2 px-3 w-32 num">Importe (L)</th><th class="py-2 px-2 w-10 text-center">×</th></tr></thead>
+            <tbody id="mItemsBody"></tbody>
+          </table>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+          <div class="lg:col-span-2"><label class="kpi-lbl block mb-1">Notas / Lote / Vencimiento</label><textarea id="mNotas" rows="2" class="ctrl w-full" placeholder="Observaciones de la compra..."></textarea></div>
+          <div class="border border-slate-200 rounded-xl bg-slate-50 p-3.5 space-y-1.5 text-sm">
+            <div class="flex justify-between"><span>Subtotal</span><strong id="mSub" class="num">L 0.00</strong></div>
+            <div class="flex justify-between items-center"><span>Descuento</span><input id="mDesc" type="text" inputmode="decimal" oninput="recalcModalFactura()" class="ctrl w-28 py-1 num" placeholder="0.00" /></div>
+            <div class="flex justify-between items-center"><label class="inline-flex items-center gap-1.5 text-xs"><input id="mIsv" type="checkbox" onchange="recalcModalFactura()"> ISV (15%)</label><strong id="mIsvVal" class="num">L 0.00</strong></div>
+            <div class="flex justify-between pt-2 border-t border-slate-300 text-base font-bold"><span>Total</span><span id="mTotal" class="num text-sky-800">L 0.00</span></div>
+          </div>
+        </div>
       </div>
     </div>
+  </div>
 
-    <!-- VISTA 1: CUADERNO DIARIO -->
-    <section id="vistaDiario" class="space-y-4">
-      <!-- Barra de fecha y acciones -->
-      <div class="bg-white border border-stone-300 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 no-print">
+  <!-- MODAL GASTO ESPECIAL -->
+  <div id="modalEspecial" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5 no-print">
+    <div class="surface w-full max-w-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5"><span id="modalEspTitulo" class="text-sm font-bold">Nuevo Gasto Especial</span><span class="badge">Comprobante</span></div>
         <div class="flex items-center gap-2">
-          <label for="fechaActual" class="text-sm font-semibold text-stone-700">Fecha:</label>
-          <input
-            id="fechaActual"
-            type="date"
-            onchange="cargarDia(this.value)"
-            class="border border-stone-300 rounded-lg px-2.5 py-1.5 text-sm font-medium"
-          />
-          <span id="estadoDiaBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
-            Abierto
-          </span>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onclick="window.print()"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-stone-300 bg-white hover:bg-stone-50"
-          >
-            Imprimir
-          </button>
-          <button
-            type="button"
-            onclick="nuevoDiaLimpio()"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-800 text-white hover:bg-stone-700"
-          >
-            Siguiente Día Limpio
-          </button>
+          <button onclick="cerrarModalEspecial()" class="btn btn-ghost py-1">Cancelar</button>
+          <button onclick="guardarModalEspecial()" class="btn btn-green py-1">Guardar</button>
         </div>
       </div>
-
-      <!-- Cuaderno -->
-      <div class="bg-white border border-stone-300 rounded-xl overflow-hidden shadow-xs">
-        <datalist id="sugerenciasConcepto">
-          <option value="Consulta médica"></option>
-          <option value="Consulta + Medicamento"></option>
-          <option value="Venta de guantes"></option>
-          <option value="Compra de algodón / insumos"></option>
-          <option value="Pago a médico"></option>
-          <option value="Comida / almuerzo"></option>
-          <option value="Agua / café / snack"></option>
-        </datalist>
-
-        <!-- Cabecera de columnas -->
-        <div class="grid-cuaderno bg-stone-100 border-b border-stone-300 text-xs font-bold uppercase tracking-wide text-stone-700">
-          <div class="p-2.5 border-r border-stone-300 text-center">✔</div>
-          <div class="p-2.5 border-r border-stone-300">Concepto</div>
-          <div class="p-2.5 border-r border-stone-300 text-right text-emerald-700">Ingreso (+)</div>
-          <div class="p-2.5 border-r border-stone-300 text-right text-rose-700">Gasto (-)</div>
-          <div class="p-2.5 text-center">×</div>
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="kpi-lbl block mb-1">Concepto / Objeto</label><input id="eNombre" class="ctrl w-full" placeholder="Ej. Mueble recepción / Cumpleaños" /></div>
+          <div><label class="kpi-lbl block mb-1">Fecha inicio</label><input id="eFecha" type="date" class="ctrl w-full" /></div>
         </div>
-
-        <!-- Filas del día -->
-        <div id="filasCuaderno" class="divide-y divide-stone-200"></div>
-
-        <!-- Fila de botones encajados justo bajo Ingreso y Gasto -->
-        <div class="grid-cuaderno bg-stone-50 border-t border-stone-300 items-center no-print">
-          <div class="p-2 border-r border-stone-300"></div>
-          <div class="p-2 border-r border-stone-300 text-xs text-stone-400 italic">
-            Escribe el concepto arriba o usa los botones de su columna
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="kpi-lbl block mb-1">Forma de pago</label>
+            <select id="eModalidad" onchange="toggleCuotasBox()" class="ctrl w-full">
+              <option value="contado">De un solo pago (Contado)</option>
+              <option value="cuotas">En cuotas</option>
+            </select>
           </div>
-          <div class="p-1.5 border-r border-stone-300 flex justify-center">
-            <button
-              type="button"
-              onclick="agregarFila('ingreso')"
-              class="w-full py-2 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
-            >
-              + Ingreso
-            </button>
-          </div>
-          <div class="p-1.5 border-r border-stone-300 flex justify-center">
-            <button
-              type="button"
-              onclick="agregarFila('gasto')"
-              class="w-full py-2 px-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition"
-            >
-              - Gasto
-            </button>
-          </div>
-          <div class="p-2"></div>
+          <div><label class="kpi-lbl block mb-1">Monto total (L)</label><input id="eMontoTotal" type="text" inputmode="decimal" oninput="calcPreviewCuotas()" class="ctrl w-full num font-semibold" placeholder="0.00" /></div>
         </div>
-
-        <!-- Sección de Cierre -->
-        <div class="border-t-2 border-stone-400 bg-stone-50 p-4 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-stone-900">Cierre del Día</h2>
-            <span id="fechaCierreTexto" class="text-xs text-stone-500"></span>
-          </div>
-
+        <div id="boxCuotas" class="hidden border border-amber-200 bg-gradient-to-br from-amber-50/90 to-white rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-wider text-amber-950">Plan de Cuotas</span><span class="badge badge-closed">Impacta Balance</span></div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="bg-white border border-stone-200 rounded-lg p-3">
-              <div class="text-xs font-semibold text-stone-500">Total Ingresos (+)</div>
-              <div id="totalIngresosDia" class="text-lg font-bold text-emerald-700 mt-0.5">L 0.00</div>
-            </div>
-            <div class="bg-white border border-stone-200 rounded-lg p-3">
-              <div class="text-xs font-semibold text-stone-500">Total Gastos (-)</div>
-              <div id="totalGastosDia" class="text-lg font-bold text-rose-700 mt-0.5">L 0.00</div>
-            </div>
-            <div class="bg-white border border-stone-200 rounded-lg p-3">
-              <div class="text-xs font-semibold text-stone-500">Neto del Sistema</div>
-              <div id="netoSistemaDia" class="text-lg font-bold text-stone-900 mt-0.5">L 0.00</div>
-            </div>
+            <div><label class="kpi-lbl block mb-1">Total cuotas</label><input id="eTotalCuotas" type="number" min="2" oninput="calcPreviewCuotas()" class="ctrl w-full num" placeholder="12" /></div>
+            <div><label class="kpi-lbl block mb-1">Cuotas pagadas</label><input id="ePagadas" type="number" min="0" oninput="calcPreviewCuotas()" class="ctrl w-full num" placeholder="0" /></div>
+            <div><label class="kpi-lbl block mb-1">Cuota mensual (L)</label><input id="eCuotaMonto" type="text" inputmode="decimal" oninput="calcPreviewCuotas()" class="ctrl w-full num" placeholder="Auto" /></div>
           </div>
-
-          <!-- Cuadre vacío para llenar al contar -->
-          <div class="bg-white border border-stone-300 rounded-xl p-4 space-y-3">
-            <div class="text-sm font-bold text-stone-800">Cuadre Real (llenar al contar)</div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label for="efectivoCaja" class="block text-xs font-semibold text-stone-700 mb-1">
-                  Efectivo en caja (L)
-                </label>
-                <input
-                  id="efectivoCaja"
-                  type="number"
-                  step="0.01"
-                  placeholder=""
-                  oninput="calcularCuadre()"
-                  class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label for="montoPos" class="block text-xs font-semibold text-stone-700 mb-1">
-                  POS / Tarjeta (L)
-                </label>
-                <input
-                  id="montoPos"
-                  type="number"
-                  step="0.01"
-                  placeholder=""
-                  oninput="calcularCuadre()"
-                  class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label for="montoTransferencia" class="block text-xs font-semibold text-stone-700 mb-1">
-                  Transferencia (L)
-                </label>
-                <input
-                  id="montoTransferencia"
-                  type="number"
-                  step="0.01"
-                  placeholder=""
-                  oninput="calcularCuadre()"
-                  class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <div class="pt-2 border-t border-stone-200 flex flex-wrap items-center justify-between gap-3">
-              <div class="flex flex-wrap items-center gap-6">
-                <div>
-                  <span class="text-xs text-stone-500 block">Total Contado</span>
-                  <span id="totalContadoTexto" class="text-base font-bold text-stone-900">L 0.00</span>
-                </div>
-                <div>
-                  <span class="text-xs text-stone-500 block">Diferencia vs. Sistema</span>
-                  <span id="diferenciaTexto" class="text-base font-bold text-stone-700">L 0.00</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onclick="confirmarCierre()"
-                class="no-print px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-sm font-bold"
-              >
-                Confirmar Cierre del Día
-              </button>
-            </div>
+          <div class="grid grid-cols-3 gap-2.5 pt-2">
+            <div class="kpi py-2.5"><span class="kpi-lbl block">Cuota vigente</span><strong id="prevCuota" class="num text-sm text-amber-800">L 0.00</strong></div>
+            <div class="kpi py-2.5"><span class="kpi-lbl block">Llevamos</span><strong id="prevLlevamos" class="num text-sm text-slate-900">0 / 0</strong></div>
+            <div class="kpi py-2.5"><span class="kpi-lbl block">Falta pagar</span><strong id="prevFalta" class="num text-sm text-rose-700">L 0.00</strong></div>
           </div>
         </div>
       </div>
-    </section>
+    </div>
+  </div>
 
-    <!-- VISTA 2: CONSOLIDADO MENSUAL -->
-    <section id="vistaMensual" class="hidden space-y-4">
-      <div class="bg-white border border-stone-300 rounded-xl p-4 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-lg font-bold text-stone-900">Consolidado Mensual</h2>
-          <input
-            id="mesSeleccionado"
-            type="month"
-            onchange="renderizarMensual()"
-            class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm font-medium"
-          />
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="border border-stone-200 rounded-lg p-3">
-            <div class="text-xs text-stone-500">Total Facturado / Ingresos</div>
-            <div id="mesTotalIngreso" class="text-lg font-bold text-emerald-700 mt-0.5">L 0.00</div>
-          </div>
-          <div class="border border-stone-200 rounded-lg p-3">
-            <div class="text-xs text-stone-500">Total Gastos / Deducciones</div>
-            <div id="mesTotalGasto" class="text-lg font-bold text-rose-700 mt-0.5">L 0.00</div>
-          </div>
-          <div class="border border-stone-200 rounded-lg p-3">
-            <div class="text-xs text-stone-500">Neto Acumulado del Mes</div>
-            <div id="mesTotalNeto" class="text-lg font-bold text-stone-900 mt-0.5">L 0.00</div>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse">
-            <thead>
-              <tr class="bg-stone-100 border-b border-stone-300 text-left text-xs uppercase text-stone-600">
-                <th class="p-2.5">Fecha</th>
-                <th class="p-2.5 text-right">Ingresos (+)</th>
-                <th class="p-2.5 text-right">Gastos (-)</th>
-                <th class="p-2.5 text-right">Neto</th>
-                <th class="p-2.5 text-right">Diferencia</th>
-                <th class="p-2.5 text-center">Acción</th>
-              </tr>
-            </thead>
-            <tbody id="tablaMensualBody" class="divide-y divide-stone-200"></tbody>
-          </table>
+  <!-- MODAL CONFIRMACIÓN PAGO DE CONTADO -->
+  <div id="modalConfirmEsp" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 no-print">
+    <div class="surface w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white text-sm font-bold">Confirmar liquidación</div>
+      <div class="p-5 space-y-4">
+        <p class="text-sm text-slate-700 leading-relaxed">seguro que pago este objeto? ya que sera eliminado.</p>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button onclick="cerrarConfirmEsp()" class="btn btn-ghost">Cancelar</button>
+          <button onclick="confirmarPagoContadoEsp()" class="btn btn-red">Sí, pagar hoy</button>
         </div>
       </div>
-    </section>
-
-    <!-- VISTA 3: RESUMEN ANUAL -->
-    <section id="vistaAnual" class="hidden space-y-4">
-      <div class="bg-white border border-stone-300 rounded-xl p-4 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-lg font-bold text-stone-900">Resumen Anual</h2>
-          <select
-            id="anioSeleccionado"
-            onchange="renderizarAnual()"
-            class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm font-medium"
-          ></select>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="border border-stone-200 rounded-lg p-3">
-            <div class="text-xs text-stone-500">Ingresos Anuales</div>
-            <div id="anioTotalIngreso" class="text-lg font-bold text-emerald-700 mt-0.5">L 0.00</div>
-          </div>
-          <div class="border border-stone-200 rounded-lg p-3">
-            <div class="text-xs text-stone-500">Gastos Anuales</div>
-            <div id="anioTotalGasto" class="text-lg font-bold text-rose-700 mt-0.5">L 0.00</div>
-          </div>
-          <div class="border border-stone-200 rounded-lg p-3">
-            <div class="text-xs text-stone-500">Neto Anual</div>
-            <div id="anioTotalNeto" class="text-lg font-bold text-stone-900 mt-0.5">L 0.00</div>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse">
-            <thead>
-              <tr class="bg-stone-100 border-b border-stone-300 text-left text-xs uppercase text-stone-600">
-                <th class="p-2.5">Mes</th>
-                <th class="p-2.5 text-right">Ingresos (+)</th>
-                <th class="p-2.5 text-right">Gastos (-)</th>
-                <th class="p-2.5 text-right">Neto</th>
-              </tr>
-            </thead>
-            <tbody id="tablaAnualBody" class="divide-y divide-stone-200"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    </div>
   </div>
 
   <script>
-    const CLAVE_STORAGE = "clinica_cuaderno_contable_v1";
+    const STORAGE_KEY = "clinica_contable_planilla_v10";
+    const BANCOS = ["Banco Atlántida", "Banco Banrural", "Banco Ficohsa", "Banco BAC"];
+    const hoy = new Date().toISOString().slice(0, 10);
+    const META = {
+      diario: ["Libro Diario", "Registro diario, arqueo y cierre"],
+      domicilio: ["Domicilio", "Paciente y enfermero separados · Corte mensual"],
+      planilla: ["Planilla", "Catálogo compartido Q1/Q2 · Días limpios al cambiar de mes"],
+      cortes: ["Reportes y Cortes", "PDF formal · Impresión individual o completa"],
+      inversiones: ["Inversiones", "Libro de facturas · Abrir (PDF) y Editar en modal"],
+      especiales: ["Gastos Especiales", "Contado o cuotas · Descuento mensual automático"],
+      balance: ["Balance Mensual", "Consolidación mensual · Guardar cierre o imprimir"],
+      balances: ["Todos los balances", "Archivo histórico de balances cerrados por año y mes"]
+    };
 
-    function hoyISO() {
-      const ahora = new Date();
-      const offset = ahora.getTimezoneOffset() * 60000;
-      return new Date(ahora - offset).toISOString().slice(0, 10);
+    const numVal = (v) => (Number.isFinite(parseFloat(String(v ?? "").replace(/,/g, "").trim())) ? parseFloat(String(v ?? "").replace(/,/g, "").trim()) : 0);
+    const fmtL = (n) => "L " + (Number(n) || 0).toLocaleString("es-HN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+    function nuevaFacturaInv() {
+      return { id: crypto.randomUUID(), proveedor: "", rtn: "", direccion: "", numero: "", fecha: hoy, cai: "", limite: "", condicion: "Contado", comprador: "Clínica", rtnComp: "", descuento: "", aplicaIsv: false, notas: "", cerrada: false, items: [{ id: crypto.randomUUID(), cant: "1", detalle: "", precio: "" }] };
     }
 
-    function sumarDiasISO(fechaStr, dias) {
-      const [y, m, d] = fechaStr.split("-").map(Number);
-      const dt = new Date(Date.UTC(y, m - 1, d + dias));
-      return dt.toISOString().slice(0, 10);
-    }
-
-    function formatoLempiras(valor) {
-      const num = Number(valor) || 0;
-      return "L " + num.toLocaleString("es-HN", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
-    }
-
-    function crearRegistroDia(fecha) {
+    function emptyDB() {
+      const mes = hoy.slice(0, 7);
       return {
-        fecha,
-        cerrado: false,
-        filas: [
-          { id: crypto.randomUUID(), marcado: false, concepto: "", ingreso: "", gasto: "" }
-        ],
-        cuadre: {
-          efectivo: "",
-          pos: "",
-          transferencia: ""
-        }
+        diario: { [hoy]: { cerrado: false, cerradoEn: null, filas: [{ id: crypto.randomUUID(), ok: false, concepto: "", ing: "", gas: "" }], arqueo: { efectivo: "", pos: "", transfer: "" } } },
+        cierres: {},
+        domicilio: { [mes]: [{ id: crypto.randomUUID(), paciente: "", enfermero: "", c1: "", c2: "", enf: "", seg: "" }] },
+        cierresDomicilio: {},
+        empleados: [{ id: crypto.randomUUID(), nombre: "", sueldoFijo: "" }],
+        planilla: { [mes]: { q1: { valorDia: "", asistencias: {} }, q2: { valorDia: "", asistencias: {} } } },
+        balancePlanilla: { [mes]: { q1: 0, q2: 0, q1At: null, q2At: null } },
+        inversiones: { [mes]: [] },
+        especiales: [],
+        fijos: { [mes]: [{ id: crypto.randomUUID(), rubro: "Alquiler de local", detalle: "", monto: "" }] },
+        adelantados: { [mes]: "" },
+        bancos: Object.fromEntries(BANCOS.map((b) => [b, ""])),
+        balancesCerrados: {}
       };
     }
 
-    function leerDatos() {
+    function loadDB() {
       try {
-        const raw = localStorage.getItem(CLAVE_STORAGE);
-        if (!raw) return { dias: {} };
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === "object" && parsed.dias ? parsed : { dias: {} };
-      } catch (e) {
-        return { dias: {} };
-      }
+        const b = emptyDB(), r = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        return {
+          ...b,
+          ...r,
+          empleados: Array.isArray(r.empleados) ? r.empleados : b.empleados,
+          especiales: Array.isArray(r.especiales) ? r.especiales : [],
+          bancos: { ...b.bancos, ...(r.bancos || {}) },
+          balancesCerrados: r.balancesCerrados || {}
+        };
+      } catch { return emptyDB(); }
     }
 
-    function escribirDatos(data) {
-      localStorage.setItem(CLAVE_STORAGE, JSON.stringify(data));
+    let db = loadDB();
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      sbDias.textContent = Object.keys(db.diario || {}).length;
+      sbCierres.textContent = Object.keys(db.cierres || {}).length;
+      sbInv.textContent = Object.values(db.inversiones || {}).reduce((s, arr) => s + (arr?.length || 0), 0);
+      sbBalances.textContent = Object.keys(db.balancesCerrados || {}).length;
     }
 
-    let db = leerDatos();
-    let fechaActiva = hoyISO();
-
-    function asegurarDia(fecha) {
-      if (!db.dias[fecha]) {
-        db.dias[fecha] = crearRegistroDia(fecha);
-        escribirDatos(db);
-      }
-      return db.dias[fecha];
+    const toggleSidebar = () => sidebar.classList.toggle("-translate-x-full");
+    function setPanel(name) {
+      ["diario", "domicilio", "planilla", "cortes", "inversiones", "especiales", "balance", "balances"].forEach((p) => document.getElementById("panel-" + p).classList.toggle("hidden", p !== name));
+      document.querySelectorAll(".nav-item").forEach((el) => el.classList.toggle("active", el.dataset.nav === name));
+      topbarTitle.textContent = META[name][0]; topbarSub.textContent = META[name][1];
+      sidebar.classList.add("-translate-x-full");
+      ({ diario: renderDiario, domicilio: renderDomicilio, planilla: renderPlanilla, cortes: renderCortes, inversiones: renderInversiones, especiales: renderEspeciales, balance: renderBalance, balances: renderTodosBalances })[name]();
     }
 
-    function cargarDia(fecha) {
-      if (!fecha) return;
-      fechaActiva = fecha;
-      document.getElementById("fechaActual").value = fechaActiva;
-      document.getElementById("fechaCierreTexto").textContent = "Fecha: " + fechaActiva;
+    function irAGastosEspecialesDesdeBalance() { mesEsp.value = mesBalance.value || hoy.slice(0, 7); setPanel("especiales"); }
 
-      const dia = asegurarDia(fechaActiva);
-      const badge = document.getElementById("estadoDiaBadge");
-      if (dia.cerrado) {
-        badge.textContent = "Cerrado";
-        badge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-800 text-white";
-      } else {
-        badge.textContent = "Abierto";
-        badge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800";
-      }
-
-      document.getElementById("efectivoCaja").value = dia.cuadre?.efectivo ?? "";
-      document.getElementById("montoPos").value = dia.cuadre?.pos ?? "";
-      document.getElementById("montoTransferencia").value = dia.cuadre?.transferencia ?? "";
-
-      renderizarFilas();
-      recalcularTotales();
+    function imprimirApartado(id) {
+      document.body.classList.remove("printing-combo");
+      if (id === "panel-diario") printDiarioFecha.textContent = "Fecha: " + (fechaLibro.value || hoy);
+      if (id === "panel-domicilio") printDomEvento.textContent = "Domicilio · Mes: " + (periodoDom.value || hoy.slice(0, 7));
+      if (id === "panel-planilla") printPlanillaMeta.textContent = "Planilla · Mes: " + (periodoPlanilla.value || hoy.slice(0, 7));
+      if (id === "panel-cortes") printCorteMeta.textContent = `${tipoReporte.value.toUpperCase()} · ${mesCorte.value || hoy.slice(0, 7)} · ${rangoCorte.value}`;
+      if (id === "panel-inversiones") printInvMeta.textContent = "Inversiones · Mes: " + (mesInv.value || hoy.slice(0, 7));
+      if (id === "panel-especiales") printEspMeta.textContent = "Gastos Especiales · Mes: " + (mesEsp.value || hoy.slice(0, 7));
+      if (id === "panel-balance") { const m = mesBalance.value || hoy.slice(0, 7); printBalanceMes.textContent = "Balance Mensual · Mes: " + m; balAdelPrint.textContent = fmtL(numVal(balAdel.value)); }
+      if (id === "panel-balances") printBalancesMeta.textContent = `Archivo de Balances Cerrados · ${filtroAnioBal.value || "Todos"}`;
+      window.print();
     }
 
-    function renderizarFilas() {
-      const dia = asegurarDia(fechaActiva);
-      const contenedor = document.getElementById("filasCuaderno");
-      contenedor.innerHTML = "";
+    function imprimirEventoHtml(titulo, metaItems, filasHtml, totalTexto = "") {
+      const w = window.open("", "_blank", "width=920,height=720");
+      if (!w) return;
+      const metaHtml = metaItems.map(([k, v]) => `<div class="m-box"><span>${esc(k)}</span><strong>${esc(v || "—")}</strong></div>`).join("");
+      w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${esc(titulo)}</title><style>
+        body{font-family:Inter,system-ui,-apple-system,sans-serif;padding:36px;color:#0f172a;background:#fff}
+        .doc-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f172a;padding-bottom:14px;margin-bottom:18px}
+        .doc-head h1{margin:0;font-size:20px}.doc-sub{font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:#475569}
+        .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+        .m-box{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#f8fafc}.m-box span{display:block;font-size:10px;text-transform:uppercase;color:#64748b}.m-box strong{font-size:12px}
+        table{width:100%;border-collapse:collapse;margin-top:8px}th{background:#0f172a;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;padding:9px 10px;text-align:left}
+        td{border-bottom:1px solid #e2e8f0;padding:9px 10px;font-size:12.5px}.num{text-align:right;font-variant-numeric:tabular-nums}
+        .foot-tot{margin-top:16px;display:flex;justify-content:flex-end}.foot-box{border:2px solid #0f172a;border-radius:10px;padding:10px 16px;min-width:240px;display:flex;justify-content:space-between;font-weight:700}
+      </style></head><body>
+        <div class="doc-head"><div><div class="doc-sub">Sistema Contable · Clínica</div><h1>${esc(titulo)}</h1></div><div style="font-size:12px;color:#475569">${new Date().toLocaleDateString("es-HN")}</div></div>
+        <div class="meta">${metaHtml}</div><table>${filasHtml}</table>
+        ${totalTexto ? `<div class="foot-tot"><div class="foot-box"><span>Total</span><span>${esc(totalTexto)}</span></div></div>` : ""}
+        <script>window.onload=()=>{window.print();window.close();}<\/script>
+      </body></html>`);
+      w.document.close();
+    }
 
-      dia.filas.forEach((fila) => {
-        const row = document.createElement("div");
-        row.className = "grid-cuaderno items-center bg-white hover:bg-stone-50";
+    // --- DIARIO ---
+    const getDia = () => (db.diario[fechaLibro.value || hoy] ??= { cerrado: false, cerradoEn: null, filas: [{ id: crypto.randomUUID(), ok: false, concepto: "", ing: "", gas: "" }], arqueo: { efectivo: "", pos: "", transfer: "" } });
+    function addDiarioRow(col) { const d = getDia(), n = { id: crypto.randomUUID(), ok: false, concepto: "", ing: "", gas: "" }; d.filas.push(n); saveDB(); renderDiario(); document.querySelector(`[data-row-id="${n.id}"] .inp-${col === "ingreso" ? "ing" : col === "gasto" ? "gas" : "con"}`)?.focus(); }
+    function renderDiario() {
+      const d = getDia(); let saldo = 0;
+      diarioBody.innerHTML = d.filas.map((r) => { saldo += numVal(r.ing) - numVal(r.gas); return `<tr data-row-id="${r.id}"><td class="px-2 py-1 text-center"><input type="checkbox" ${r.ok ? "checked" : ""} onchange="updDia('${r.id}','ok',this.checked)"></td><td class="px-2 py-1"><input class="cell-input inp-con" value="${esc(r.concepto)}" oninput="updDia('${r.id}','concepto',this.value)"></td><td class="px-2 py-1"><input class="cell-input inp-ing num text-emerald-700" value="${esc(r.ing)}" placeholder="0.00" oninput="updDia('${r.id}','ing',this.value,1)"></td><td class="px-2 py-1"><input class="cell-input inp-gas num text-rose-700" value="${esc(r.gas)}" placeholder="0.00" oninput="updDia('${r.id}','gas',this.value,1)"></td><td class="px-3 py-2 num text-xs font-semibold saldo-cell">${fmtL(saldo)}</td><td class="px-2 py-1 text-center no-print"><button onclick="delDia('${r.id}')" class="text-slate-400 hover:text-rose-600 font-bold">×</button></td></tr>`; }).join("");
+      badgeEstado.textContent = d.cerrado ? "Cerrado" : "Abierto"; btnReabrir.classList.toggle("hidden", !d.cerrado); cierreMeta.textContent = d.cerrado && d.cerradoEn ? "Cerrado: " + d.cerradoEn : "Pendiente";
+      arqEfectivo.value = d.arqueo.efectivo ?? ""; arqPos.value = d.arqueo.pos ?? ""; arqTransfer.value = d.arqueo.transfer ?? ""; recalcDiario(); saveDB();
+    }
+    function updDia(id, k, v, rec) { const d = getDia(), f = d.filas.find((x) => x.id === id); if (!f) return; f[k] = v; saveDB(); if (rec) { let s = 0; d.filas.forEach((x) => { s += numVal(x.ing) - numVal(x.gas); document.querySelector(`[data-row-id="${x.id}"] .saldo-cell`).textContent = fmtL(s); }); recalcDiario(); } }
+    function delDia(id) { const d = getDia(); d.filas = d.filas.filter((x) => x.id !== id); if (!d.filas.length) d.filas.push({ id: crypto.randomUUID(), ok: false, concepto: "", ing: "", gas: "" }); saveDB(); renderDiario(); }
+    function onArqueoChange() { getDia().arqueo = { efectivo: arqEfectivo.value, pos: arqPos.value, transfer: arqTransfer.value }; saveDB(); recalcDiario(); }
+    function recalcDiario() { const d = getDia(), ing = d.filas.reduce((s, f) => s + numVal(f.ing), 0), gas = d.filas.reduce((s, f) => s + numVal(f.gas), 0), net = ing - gas, contado = numVal(d.arqueo.efectivo) + numVal(d.arqueo.pos) + numVal(d.arqueo.transfer), dif = contado - net; sumIng.textContent = fmtL(ing); sumGas.textContent = fmtL(gas); sumNet.textContent = fmtL(net); arqTotal.textContent = fmtL(contado); arqDif.textContent = fmtL(dif); return { ing, gas, net, contado, dif }; }
+    function cerrarDia() { onArqueoChange(); const f = fechaLibro.value || hoy, d = getDia(), t = recalcDiario(), stamp = new Date().toLocaleString("es-HN"); d.cerrado = 1; d.cerradoEn = stamp; db.cierres[f] = { fecha: f, cerradoEn: stamp, ...t }; saveDB(); renderDiario(); }
+    function reabrirDia() { const f = fechaLibro.value || hoy; getDia().cerrado = 0; delete db.cierres[f]; saveDB(); renderDiario(); }
 
-        row.innerHTML = `
-          <div class="p-2 border-r border-stone-200 flex justify-center">
-            <input
-              type="checkbox"
-              ${fila.marcado ? "checked" : ""}
-              onchange="actualizarFila('${fila.id}', 'marcado', this.checked)"
-              class="w-4 h-4 accent-stone-900 cursor-pointer"
-            />
-          </div>
-          <div class="p-1.5 border-r border-stone-200">
-            <input
-              type="text"
-              list="sugerenciasConcepto"
-              value="${escaparAtributo(fila.concepto)}"
-              placeholder="Escribe concepto..."
-              oninput="actualizarFila('${fila.id}', 'concepto', this.value)"
-              class="w-full px-2 py-1 text-sm bg-transparent focus:bg-amber-50 focus:outline-none rounded"
-            />
-          </div>
-          <div class="p-1.5 border-r border-stone-200">
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value="${fila.ingreso}"
-              placeholder="0.00"
-              oninput="actualizarFila('${fila.id}', 'ingreso', this.value)"
-              class="w-full px-2 py-1 text-sm text-right font-semibold text-emerald-700 bg-transparent focus:bg-emerald-50 focus:outline-none rounded"
-            />
-          </div>
-          <div class="p-1.5 border-r border-stone-200">
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value="${fila.gasto}"
-              placeholder="0.00"
-              oninput="actualizarFila('${fila.id}', 'gasto', this.value)"
-              class="w-full px-2 py-1 text-sm text-right font-semibold text-rose-700 bg-transparent focus:bg-rose-50 focus:outline-none rounded"
-            />
-          </div>
-          <div class="p-1.5 flex justify-center no-print">
-            <button
-              type="button"
-              onclick="eliminarFila('${fila.id}')"
-              title="Eliminar fila"
-              class="text-stone-400 hover:text-rose-600 font-bold text-base px-1.5"
-            >
-              ×
-            </button>
-          </div>
-        `;
+    // --- DOMICILIO ---
+    const getDomList = (per = periodoDom.value || hoy.slice(0, 7)) => (db.domicilio[per] ??= [{ id: crypto.randomUUID(), paciente: "", enfermero: "", c1: "", c2: "", enf: "", seg: "" }]);
+    const calcDomMes = (per) => { const l = db.domicilio[per] || [], cob = l.reduce((s, r) => s + numVal(r.c1) + numVal(r.c2), 0), enf = l.reduce((s, r) => s + numVal(r.enf), 0), seg = l.reduce((s, r) => s + numVal(r.seg), 0); return { cob, enf, seg, util: cob - enf - seg }; };
+    function addDomRow() { getDomList().push({ id: crypto.randomUUID(), paciente: "", enfermero: "", c1: "", c2: "", enf: "", seg: "" }); saveDB(); renderDomicilio(); }
+    function renderDomicilio() {
+      const per = periodoDom.value || hoy.slice(0, 7);
+      domBody.innerHTML = getDomList(per).map((r) => { const cob = numVal(r.c1) + numVal(r.c2), util = cob - numVal(r.enf) - numVal(r.seg); return `<tr data-dom-id="${r.id}"><td class="px-2 py-1"><input class="cell-input" value="${esc(r.paciente)}" placeholder="Paciente" oninput="updDom('${r.id}','paciente',this.value)"></td><td class="px-2 py-1"><input class="cell-input" value="${esc(r.enfermero)}" placeholder="Enfermero" oninput="updDom('${r.id}','enfermero',this.value)"></td><td class="px-2 py-1"><input class="cell-input num" value="${esc(r.c1)}" placeholder="0.00" oninput="updDom('${r.id}','c1',this.value,1)"></td><td class="px-2 py-1"><input class="cell-input num" value="${esc(r.c2)}" placeholder="0.00" oninput="updDom('${r.id}','c2',this.value,1)"></td><td class="px-3 py-2 num text-xs font-semibold dom-cob">${fmtL(cob)}</td><td class="px-2 py-1"><input class="cell-input num text-rose-700" value="${esc(r.enf)}" placeholder="0.00" oninput="updDom('${r.id}','enf',this.value,1)"></td><td class="px-2 py-1"><input class="cell-input num text-rose-700" value="${esc(r.seg)}" placeholder="0.00" oninput="updDom('${r.id}','seg',this.value,1)"></td><td class="px-3 py-2 num text-xs font-bold text-emerald-700 dom-util">${fmtL(util)}</td><td class="px-2 py-1 text-center no-print"><button onclick="delDom('${r.id}')" class="text-slate-400 hover:text-rose-600 font-bold">×</button></td></tr>`; }).join("");
+      const c = db.cierresDomicilio[`${per}-mes`]; domCierreEstado.textContent = c ? `Corte ${per} registrado (${c.cerradoEn}) · Neto: ${fmtL(c.util)}` : `Corte ${per} pendiente`; recalcDomicilio(); saveDB();
+    }
+    function updDom(id, k, v, rec) { const r = getDomList().find((x) => x.id === id); if (!r) return; r[k] = v; saveDB(); if (rec) recalcDomicilio(); }
+    function delDom(id) { const per = periodoDom.value || hoy.slice(0, 7); db.domicilio[per] = getDomList(per).filter((x) => x.id !== id); if (!db.domicilio[per].length) db.domicilio[per].push({ id: crypto.randomUUID(), paciente: "", enfermero: "", c1: "", c2: "", enf: "", seg: "" }); saveDB(); renderDomicilio(); }
+    function recalcDomicilio() { const per = periodoDom.value || hoy.slice(0, 7); getDomList(per).forEach((r) => { const cob = numVal(r.c1) + numVal(r.c2), util = cob - numVal(r.enf) - numVal(r.seg), tr = document.querySelector(`[data-dom-id="${r.id}"]`); if (tr) { tr.querySelector(".dom-cob").textContent = fmtL(cob); tr.querySelector(".dom-util").textContent = fmtL(util); } }); const t = calcDomMes(per); domSumCob.textContent = fmtL(t.cob); domSumEnf.textContent = fmtL(t.enf); domSumSeg.textContent = fmtL(t.seg); domSumUtil.textContent = fmtL(t.util); }
+    function cerrarDomicilioMes() { const per = periodoDom.value || hoy.slice(0, 7), t = calcDomMes(per), key = `${per}-mes`; db.cierresDomicilio[key] = { key, periodo: per, cerradoEn: new Date().toLocaleString("es-HN"), ...t }; saveDB(); renderDomicilio(); }
 
-        contenedor.appendChild(row);
+    // --- PLANILLA (CATÁLOGO COMPARTIDO + DÍAS LIMPIOS POR MES) ---
+    function getDiasTramo(mes, q) {
+      const [y, m] = mes.split("-").map(Number), max = new Date(y, m, 0).getDate();
+      return q === "q1"
+        ? Array.from({ length: Math.min(15, max) }, (_, i) => i + 1)
+        : Array.from({ length: Math.max(0, max - 15) }, (_, i) => i + 16);
+    }
+
+    function ensureCatalogoEmpleados() {
+      if (Array.isArray(db.empleados) && db.empleados.length) return db.empleados;
+      const base = [];
+      Object.values(db.planilla || {}).forEach((pm) => {
+        ["q1", "q2"].forEach((q) => {
+          (pm?.[q]?.empleados || []).forEach((e) => {
+            if (!base.some((x) => x.id === e.id)) {
+              base.push({ id: e.id, nombre: e.nombre || "", sueldoFijo: e.sueldoFijo || "" });
+            }
+          });
+        });
       });
+      db.empleados = base.length ? base : [{ id: crypto.randomUUID(), nombre: "", sueldoFijo: "" }];
+      return db.empleados;
     }
 
-    function escaparAtributo(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/"/g, "&quot;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-    }
-
-    function agregarFila(tipo) {
-      const dia = asegurarDia(fechaActiva);
-      dia.filas.push({
-        id: crypto.randomUUID(),
-        marcado: false,
-        concepto: "",
-        ingreso: "",
-        gasto: ""
+    function getPlanillaMes(mes) {
+      const catalogo = ensureCatalogoEmpleados();
+      const pm = (db.planilla[mes] ??= {
+        q1: { valorDia: "", asistencias: {} },
+        q2: { valorDia: "", asistencias: {} }
       });
-      escribirDatos(db);
-      renderizarFilas();
-      recalcularTotales();
-
-      const inputs = document.querySelectorAll("#filasCuaderno > div:last-child input");
-      if (inputs.length >= 4) {
-        if (tipo === "ingreso") {
-          inputs[2].focus();
-        } else if (tipo === "gasto") {
-          inputs[3].focus();
-        } else {
-          inputs[1].focus();
+      ["q1", "q2"].forEach((q) => {
+        pm[q] ??= { valorDia: "", asistencias: {} };
+        pm[q].asistencias ??= {};
+        if (Array.isArray(pm[q].empleados)) {
+          pm[q].empleados.forEach((emp) => {
+            if (emp.dias && !pm[q].asistencias[emp.id]) {
+              pm[q].asistencias[emp.id] = { ...emp.dias };
+            }
+          });
+          delete pm[q].empleados;
         }
-      }
-    }
-
-    function actualizarFila(id, campo, valor) {
-      const dia = asegurarDia(fechaActiva);
-      const fila = dia.filas.find((f) => f.id === id);
-      if (!fila) return;
-      fila[campo] = valor;
-      escribirDatos(db);
-      if (campo === "ingreso" || campo === "gasto") {
-        recalcularTotales();
-      }
-    }
-
-    function eliminarFila(id) {
-      const dia = asegurarDia(fechaActiva);
-      dia.filas = dia.filas.filter((f) => f.id !== id);
-      if (dia.filas.length === 0) {
-        dia.filas.push({ id: crypto.randomUUID(), marcado: false, concepto: "", ingreso: "", gasto: "" });
-      }
-      escribirDatos(db);
-      renderizarFilas();
-      recalcularTotales();
-    }
-
-    function obtenerTotalesDia(dia) {
-      let ingresos = 0;
-      let gastos = 0;
-      (dia.filas || []).forEach((f) => {
-        ingresos += Number(f.ingreso) || 0;
-        gastos += Number(f.gasto) || 0;
+        catalogo.forEach((emp) => {
+          pm[q].asistencias[emp.id] ??= {};
+        });
       });
-      return {
-        ingresos,
-        gastos,
-        neto: ingresos - gastos
-      };
+      return pm;
     }
 
-    function recalcularTotales() {
-      const dia = asegurarDia(fechaActiva);
-      const { ingresos, gastos, neto } = obtenerTotalesDia(dia);
-
-      document.getElementById("totalIngresosDia").textContent = formatoLempiras(ingresos);
-      document.getElementById("totalGastosDia").textContent = formatoLempiras(gastos);
-      document.getElementById("netoSistemaDia").textContent = formatoLempiras(neto);
-
-      calcularCuadre();
+    function addEmpleadoRow() {
+      ensureCatalogoEmpleados().push({ id: crypto.randomUUID(), nombre: "", sueldoFijo: "" });
+      saveDB();
+      renderPlanilla();
     }
 
-    function calcularCuadre() {
-      const dia = asegurarDia(fechaActiva);
-      const { neto } = obtenerTotalesDia(dia);
+    function delEmpleadoRow(id) {
+      db.empleados = ensureCatalogoEmpleados().filter((e) => e.id !== id);
+      if (!db.empleados.length) db.empleados.push({ id: crypto.randomUUID(), nombre: "", sueldoFijo: "" });
+      saveDB();
+      renderPlanilla();
+    }
 
-      const efRaw = document.getElementById("efectivoCaja").value;
-      const posRaw = document.getElementById("montoPos").value;
-      const trRaw = document.getElementById("montoTransferencia").value;
+    function onValorDiaChange(q) {
+      const mes = periodoPlanilla.value || hoy.slice(0, 7);
+      getPlanillaMes(mes)[q].valorDia = document.getElementById("valorDia" + q.toUpperCase()).value;
+      saveDB();
+      recalcPlanilla();
+    }
 
-      dia.cuadre = {
-        efectivo: efRaw,
-        pos: posRaw,
-        transferencia: trRaw
-      };
-      escribirDatos(db);
-
-      const contado = (Number(efRaw) || 0) + (Number(posRaw) || 0) + (Number(trRaw) || 0);
-      const diferencia = contado - neto;
-
-      document.getElementById("totalContadoTexto").textContent = formatoLempiras(contado);
-      const difEl = document.getElementById("diferenciaTexto");
-      difEl.textContent = formatoLempiras(diferencia);
-
-      if (Math.abs(diferencia) < 0.005) {
-        difEl.className = "text-base font-bold text-emerald-700";
-      } else if (diferencia > 0) {
-        difEl.className = "text-base font-bold text-blue-700";
-      } else {
-        difEl.className = "text-base font-bold text-rose-700";
+    function updEmpCampo(id, k, v) {
+      const emp = ensureCatalogoEmpleados().find((x) => x.id === id);
+      if (!emp) return;
+      emp[k] = v;
+      saveDB();
+      if (k === "nombre") {
+        document.querySelectorAll(`[data-emp-nombre="${id}"]`).forEach((inp) => {
+          if (inp !== document.activeElement) inp.value = v;
+        });
       }
+      if (k === "sueldoFijo") recalcPlanilla();
     }
 
-    function confirmarCierre() {
-      calcularCuadre();
-      const dia = asegurarDia(fechaActiva);
-      dia.cerrado = true;
-      escribirDatos(db);
-      cargarDia(fechaActiva);
-      alert("Cierre guardado para el día " + fechaActiva + ".");
+    function toggleDiaEmp(q, id, d, ch) {
+      const mes = periodoPlanilla.value || hoy.slice(0, 7);
+      const pm = getPlanillaMes(mes)[q];
+      (pm.asistencias[id] ??= {})[d] = ch;
+      saveDB();
+      recalcPlanilla();
     }
 
-    function nuevoDiaLimpio() {
-      const siguiente = sumarDiasISO(fechaActiva, 1);
-      if (!db.dias[siguiente]) {
-        db.dias[siguiente] = crearRegistroDia(siguiente);
-        escribirDatos(db);
-      }
-      cargarDia(siguiente);
-    }
-
-    function cambiarVista(vista) {
-      document.getElementById("vistaDiario").classList.toggle("hidden", vista !== "diario");
-      document.getElementById("vistaMensual").classList.toggle("hidden", vista !== "mensual");
-      document.getElementById("vistaAnual").classList.toggle("hidden", vista !== "anual");
-
-      const botones = {
-        diario: document.getElementById("tabDiario"),
-        mensual: document.getElementById("tabMensual"),
-        anual: document.getElementById("tabAnual")
-      };
-
-      Object.entries(botones).forEach(([key, btn]) => {
-        if (key === vista) {
-          btn.className = "px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-900 text-white";
-        } else {
-          btn.className = "px-3 py-1.5 rounded-lg text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200";
-        }
+    function calcQuincenaTotal(mes, q) {
+      const catalogo = ensureCatalogoEmpleados();
+      const pm = getPlanillaMes(mes)[q];
+      const dias = getDiasTramo(mes, q);
+      const val = numVal(pm.valorDia);
+      let total = 0;
+      const rows = catalogo.map((e) => {
+        const asist = pm.asistencias?.[e.id] || {};
+        const count = dias.reduce((s, d) => s + (asist[d] ? 1 : 0), 0);
+        const fijo = numVal(e.sueldoFijo);
+        const pago = fijo > 0 ? fijo : count * val;
+        total += pago;
+        return { id: e.id, count, pago };
       });
-
-      if (vista === "mensual") {
-        if (!document.getElementById("mesSeleccionado").value) {
-          document.getElementById("mesSeleccionado").value = fechaActiva.slice(0, 7);
-        }
-        renderizarMensual();
-      } else if (vista === "anual") {
-        poblarAnios();
-        renderizarAnual();
-      } else {
-        cargarDia(fechaActiva);
-      }
+      return { total, rows };
     }
 
-    function renderizarMensual() {
-      const mes = document.getElementById("mesSeleccionado").value || fechaActiva.slice(0, 7);
-      const tbody = document.getElementById("tablaMensualBody");
-      tbody.innerHTML = "";
-
-      const fechasMes = Object.keys(db.dias)
-        .filter((f) => f.startsWith(mes))
-        .sort();
-
-      let totalIng = 0;
-      let totalGas = 0;
-
-      fechasMes.forEach((f) => {
-        const dia = db.dias[f];
-        const { ingresos, gastos, neto } = obtenerTotalesDia(dia);
-        const contado =
-          (Number(dia.cuadre?.efectivo) || 0) +
-          (Number(dia.cuadre?.pos) || 0) +
-          (Number(dia.cuadre?.transferencia) || 0);
-        const dif = contado - neto;
-
-        totalIng += ingresos;
-        totalGas += gastos;
-
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td class="p-2.5 font-medium">${f}</td>
-          <td class="p-2.5 text-right text-emerald-700 font-semibold">${formatoLempiras(ingresos)}</td>
-          <td class="p-2.5 text-right text-rose-700 font-semibold">${formatoLempiras(gastos)}</td>
-          <td class="p-2.5 text-right font-bold">${formatoLempiras(neto)}</td>
-          <td class="p-2.5 text-right">${formatoLempiras(dif)}</td>
-          <td class="p-2.5 text-center">
-            <button
-              type="button"
-              onclick="abrirFechaDesdeReporte('${f}')"
-              class="px-2.5 py-1 rounded bg-stone-100 hover:bg-stone-200 text-xs font-semibold"
-            >
-              Abrir
-            </button>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      if (fechasMes.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-stone-400">Sin movimientos registrados en este mes.</td></tr>`;
-      }
-
-      document.getElementById("mesTotalIngreso").textContent = formatoLempiras(totalIng);
-      document.getElementById("mesTotalGasto").textContent = formatoLempiras(totalGas);
-      document.getElementById("mesTotalNeto").textContent = formatoLempiras(totalIng - totalGas);
+    function renderCuadro(q) {
+      const mes = periodoPlanilla.value || hoy.slice(0, 7);
+      const catalogo = ensureCatalogoEmpleados();
+      const pm = getPlanillaMes(mes)[q];
+      const dias = getDiasTramo(mes, q);
+      const S = q.toUpperCase();
+      document.getElementById("valorDia" + S).value = pm.valorDia ?? "";
+      document.getElementById("planillaHead" + S).innerHTML =
+        `<th class="py-2 px-2 text-left min-w-[120px]">Empleado</th>` +
+        dias.map((d) => `<th class="py-2 px-1 text-center w-6">${d}</th>`).join("") +
+        `<th class="py-2 px-1 text-center w-10">Días</th><th class="py-2 px-2 w-24 num">Sueldo fijo</th><th class="py-2 px-2 w-24 num">Total</th><th class="py-2 px-1 w-8 no-print">×</th>`;
+      document.getElementById("planillaBody" + S).innerHTML = catalogo.map((e) => {
+        const asist = pm.asistencias?.[e.id] || {};
+        return `<tr data-p-id="${q}-${e.id}">
+          <td class="px-1.5 py-1"><input data-emp-nombre="${e.id}" class="cell-input" value="${esc(e.nombre)}" placeholder="Nombre" oninput="updEmpCampo('${e.id}','nombre',this.value)"></td>` +
+          dias.map((d) => `<td class="px-0.5 py-1.5 text-center"><input type="checkbox" ${asist[d] ? "checked" : ""} onchange="toggleDiaEmp('${q}','${e.id}',${d},this.checked)"></td>`).join("") +
+          `<td class="px-1 text-center text-[11px] font-bold p-dias">0</td>
+          <td class="px-1 py-1"><input class="cell-input num" value="${esc(e.sueldoFijo)}" placeholder="0.00" oninput="updEmpCampo('${e.id}','sueldoFijo',this.value)"></td>
+          <td class="px-2 py-1.5 num text-[11px] font-bold text-emerald-700 p-pago">L 0.00</td>
+          <td class="px-1 py-1 text-center no-print"><button onclick="delEmpleadoRow('${e.id}')" class="text-slate-400 hover:text-rose-600 font-bold">×</button></td>
+        </tr>`;
+      }).join("");
     }
 
-    function abrirFechaDesdeReporte(fecha) {
-      cambiarVista("diario");
-      cargarDia(fecha);
+    function renderPlanilla() {
+      const mes = periodoPlanilla.value || hoy.slice(0, 7);
+      getPlanillaMes(mes);
+      renderCuadro("q1");
+      renderCuadro("q2");
+      recalcPlanilla();
+      saveDB();
     }
 
-    function poblarAnios() {
-      const sel = document.getElementById("anioSeleccionado");
-      const aniosSet = new Set([fechaActiva.slice(0, 4)]);
-      Object.keys(db.dias).forEach((f) => aniosSet.add(f.slice(0, 4)));
-      const anios = Array.from(aniosSet).sort().reverse();
-      const actual = sel.value || fechaActiva.slice(0, 4);
-
-      sel.innerHTML = "";
-      anios.forEach((a) => {
-        const opt = document.createElement("option");
-        opt.value = a;
-        opt.textContent = a;
-        sel.appendChild(opt);
-      });
-      sel.value = anios.includes(actual) ? actual : anios[0];
-    }
-
-    function renderizarAnual() {
-      const anio = document.getElementById("anioSeleccionado").value || fechaActiva.slice(0, 4);
-      const nombresMeses = [
-        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
-      ];
-
-      const tbody = document.getElementById("tablaAnualBody");
-      tbody.innerHTML = "";
-
-      let totalAnualIng = 0;
-      let totalAnualGas = 0;
-
-      for (let i = 0; i < 12; i++) {
-        const mesStr = `${anio}-${String(i + 1).padStart(2, "0")}`;
-        let ingMes = 0;
-        let gasMes = 0;
-
-        Object.keys(db.dias).forEach((f) => {
-          if (f.startsWith(mesStr)) {
-            const tot = obtenerTotalesDia(db.dias[f]);
-            ingMes += tot.ingresos;
-            gasMes += tot.gastos;
+    function recalcPlanilla() {
+      const mes = periodoPlanilla.value || hoy.slice(0, 7);
+      const q1 = calcQuincenaTotal(mes, "q1");
+      const q2 = calcQuincenaTotal(mes, "q2");
+      [["q1", q1, totalQ1], ["q2", q2, totalQ2]].forEach(([q, res, el]) => {
+        res.rows.forEach((r) => {
+          const tr = document.querySelector(`[data-p-id="${q}-${r.id}"]`);
+          if (tr) {
+            tr.querySelector(".p-dias").textContent = r.count;
+            tr.querySelector(".p-pago").textContent = fmtL(r.pago);
           }
         });
-
-        totalAnualIng += ingMes;
-        totalAnualGas += gasMes;
-
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td class="p-2.5 font-medium">${nombresMeses[i]}</td>
-          <td class="p-2.5 text-right text-emerald-700 font-semibold">${formatoLempiras(ingMes)}</td>
-          <td class="p-2.5 text-right text-rose-700 font-semibold">${formatoLempiras(gasMes)}</td>
-          <td class="p-2.5 text-right font-bold">${formatoLempiras(ingMes - gasMes)}</td>
-        `;
-        tbody.appendChild(tr);
-      }
-
-      document.getElementById("anioTotalIngreso").textContent = formatoLempiras(totalAnualIng);
-      document.getElementById("anioTotalGasto").textContent = formatoLempiras(totalAnualGas);
-      document.getElementById("anioTotalNeto").textContent = formatoLempiras(totalAnualIng - totalAnualGas);
+        el.textContent = fmtL(res.total);
+      });
+      const bp = db.balancePlanilla[mes] || { q1: 0, q2: 0, q1At: null, q2At: null };
+      estadoQ1.textContent = bp.q1At ? "Guardado: " + bp.q1At : "Pendiente";
+      estadoQ2.textContent = bp.q2At ? "Guardado: " + bp.q2At : "Pendiente";
+      const totalMensual = q1.total + q2.total;
+      const enviado = (bp.q1 || 0) + (bp.q2 || 0);
+      planillaEnviadaBalance.textContent = fmtL(enviado > 0 ? enviado : totalMensual);
+      planillaTotalMes.textContent = fmtL(totalMensual);
     }
 
-    // Inicialización
-    cargarDia(fechaActiva);
+    function guardarPlanillaQuincena(q) {
+      const mes = periodoPlanilla.value || hoy.slice(0, 7);
+      const res = calcQuincenaTotal(mes, q);
+      const bp = (db.balancePlanilla[mes] ??= { q1: 0, q2: 0, q1At: null, q2At: null });
+      bp[q] = res.total;
+      bp[q + "At"] = new Date().toLocaleString("es-HN");
+      saveDB();
+      recalcPlanilla();
+    }
+
+    // --- INVERSIONES ---
+    let modalDraft = null;
+    const getInvList = (mes = mesInv.value || hoy.slice(0, 7)) => (db.inversiones[mes] ??= []);
+    const calcTotalesFactura = (f) => { const sub = (f.items || []).reduce((s, it) => s + numVal(it.cant) * numVal(it.precio), 0); const desc = numVal(f.descuento), base = Math.max(0, sub - desc), isv = f.aplicaIsv ? base * 0.15 : 0; return { sub, desc, isv, total: base + isv }; };
+    function renderInversiones() {
+      const mes = mesInv.value || hoy.slice(0, 7), list = getInvList(mes); let sumMes = 0;
+      invDiarioBody.innerHTML = list.length ? list.map((f) => { const t = calcTotalesFactura(f); sumMes += t.total; const resumen = (f.items || []).map((i) => i.detalle).filter(Boolean).join(", ") || "Sin detalle"; return `<tr><td class="px-3 py-2 text-xs font-mono">${esc(f.fecha || "")}</td><td class="px-3 py-2 text-xs font-semibold">${esc(f.numero || "S/N")}</td><td class="px-3 py-2 text-xs">${esc(f.proveedor || "Sin proveedor")}</td><td class="px-3 py-2 text-xs text-slate-600 max-w-xs truncate">${esc(resumen)}</td><td class="px-3 py-2 text-xs"><span class="badge ${f.cerrada ? "badge-closed" : ""}">${f.cerrada ? "Cerrada" : "Abierta"}</span></td><td class="px-3 py-2 num text-xs font-bold text-sky-800">${fmtL(t.total)}</td><td class="px-3 py-1.5 text-center no-print whitespace-nowrap space-x-1"><button onclick="abrirPdfFactura('${f.id}')" class="btn btn-dark py-1">Abrir</button><button onclick="abrirModalFactura('${f.id}')" class="btn btn-ghost py-1">Editar</button><button onclick="delFacturaInv('${f.id}')" class="text-slate-400 hover:text-rose-600 font-bold px-1">×</button></td></tr>`; }).join("") : `<tr><td colspan="7" class="p-6 text-center text-xs text-slate-500">Sin facturas en este mes.</td></tr>`;
+      invCount.textContent = list.length; invTotalMes.textContent = fmtL(sumMes); saveDB();
+    }
+    function abrirModalFactura(id = null) { const mes = mesInv.value || hoy.slice(0, 7), found = id ? getInvList(mes).find((x) => x.id === id) : null; modalDraft = found ? JSON.parse(JSON.stringify(found)) : nuevaFacturaInv(); modalFacturaTitulo.textContent = found ? `Editar Factura · ${modalDraft.numero || "S/N"}` : "Nueva Factura"; pintarModalFactura(); modalFactura.classList.remove("hidden"); }
+    function cerrarModalFactura() { modalDraft = null; modalFactura.classList.add("hidden"); }
+    function toggleCerrarModalFactura() { if (!modalDraft) return; modalDraft.cerrada = !modalDraft.cerrada; pintarModalFactura(); }
+    function pintarModalFactura() { const f = modalDraft, dis = !!f.cerrada; modalFacturaBadge.textContent = dis ? "Cerrada" : "Abierta"; modalFacturaBadge.className = "badge " + (dis ? "badge-closed" : ""); btnModalCerrar.textContent = dis ? "Reabrir factura" : "Cerrar factura"; btnModalAddItem.disabled = dis; mProveedor.value = f.proveedor ?? ""; mRtn.value = f.rtn ?? ""; mDireccion.value = f.direccion ?? ""; mNumero.value = f.numero ?? ""; mFecha.value = f.fecha ?? hoy; mCai.value = f.cai ?? ""; mLimite.value = f.limite ?? ""; mCondicion.value = f.condicion ?? "Contado"; mComprador.value = f.comprador ?? "Clínica"; mRtnComp.value = f.rtnComp ?? ""; mNotas.value = f.notas ?? ""; mDesc.value = f.descuento ?? ""; mIsv.checked = !!f.aplicaIsv; [mProveedor, mRtn, mDireccion, mNumero, mFecha, mCai, mLimite, mCondicion, mComprador, mRtnComp, mNotas, mDesc, mIsv].forEach((el) => (el.disabled = dis)); renderModalItems(); recalcModalFactura(); }
+    function renderModalItems() { const dis = modalDraft.cerrada ? "disabled" : ""; mItemsBody.innerHTML = modalDraft.items.map((it) => `<tr data-mit="${it.id}"><td class="px-1.5 py-1"><input class="cell-input num" value="${esc(it.cant)}" ${dis} oninput="updModalItem('${it.id}','cant',this.value)"></td><td class="px-2 py-1"><input class="cell-input" value="${esc(it.detalle)}" placeholder="Ej. Caja de jeringas 5ml" ${dis} oninput="updModalItem('${it.id}','detalle',this.value)"></td><td class="px-2 py-1"><input class="cell-input num" value="${esc(it.precio)}" placeholder="0.00" ${dis} oninput="updModalItem('${it.id}','precio',this.value)"></td><td class="px-3 py-2 num text-xs font-semibold mit-imp">${fmtL(numVal(it.cant) * numVal(it.precio))}</td><td class="px-2 py-1 text-center"><button onclick="delModalItem('${it.id}')" class="text-slate-400 hover:text-rose-600 font-bold" ${dis}>×</button></td></tr>`).join(""); }
+    function addModalItem() { if (modalDraft.cerrada) return; modalDraft.items.push({ id: crypto.randomUUID(), cant: "1", detalle: "", precio: "" }); renderModalItems(); }
+    function delModalItem(iid) { if (modalDraft.cerrada) return; modalDraft.items = modalDraft.items.filter((i) => i.id !== iid); if (!modalDraft.items.length) modalDraft.items.push({ id: crypto.randomUUID(), cant: "1", detalle: "", precio: "" }); renderModalItems(); recalcModalFactura(); }
+    function updModalItem(iid, k, v) { const it = modalDraft.items.find((i) => i.id === iid); if (!it) return; it[k] = v; recalcModalFactura(); }
+    function recalcModalFactura() { if (!modalDraft) return; modalDraft.descuento = mDesc.value; modalDraft.aplicaIsv = mIsv.checked; modalDraft.items.forEach((it) => { const el = document.querySelector(`[data-mit="${it.id}"] .mit-imp`); if (el) el.textContent = fmtL(numVal(it.cant) * numVal(it.precio)); }); const t = calcTotalesFactura(modalDraft); mSub.textContent = fmtL(t.sub); mIsvVal.textContent = fmtL(t.isv); mTotal.textContent = fmtL(t.total); }
+    function guardarModalFactura() { if (!modalDraft) return; Object.assign(modalDraft, { proveedor: mProveedor.value, rtn: mRtn.value, direccion: mDireccion.value, numero: mNumero.value, fecha: mFecha.value || hoy, cai: mCai.value, limite: mLimite.value, condicion: mCondicion.value, comprador: mComprador.value, rtnComp: mRtnComp.value, notas: mNotas.value, descuento: mDesc.value, aplicaIsv: mIsv.checked }); const mes = (modalDraft.fecha || mesInv.value || hoy).slice(0, 7), list = getInvList(mes), idx = list.findIndex((x) => x.id === modalDraft.id); if (idx >= 0) list[idx] = modalDraft; else list.push(modalDraft); mesInv.value = mes; invEstadoMsg.textContent = `Factura ${modalDraft.numero || "S/N"} guardada.`; cerrarModalFactura(); renderInversiones(); }
+    function delFacturaInv(id) { const mes = mesInv.value || hoy.slice(0, 7); db.inversiones[mes] = getInvList(mes).filter((f) => f.id !== id); renderInversiones(); }
+    function abrirPdfFactura(id) {
+      const f = getInvList().find((x) => x.id === id); if (!f) return; const t = calcTotalesFactura(f);
+      const filas = `<thead><tr><th>Cant.</th><th>Detalle</th><th class="num">P. Unit.</th><th class="num">Importe</th></tr></thead><tbody>` + f.items.map((i) => `<tr><td>${esc(i.cant)}</td><td>${esc(i.detalle)}</td><td class="num">${fmtL(numVal(i.precio))}</td><td class="num">${fmtL(numVal(i.cant) * numVal(i.precio))}</td></tr>`).join("") + `<tr><td colspan="3" class="num">Subtotal</td><td class="num">${fmtL(t.sub)}</td></tr><tr><td colspan="3" class="num">Descuento</td><td class="num">${fmtL(t.desc)}</td></tr><tr><td colspan="3" class="num">ISV (15%)</td><td class="num">${fmtL(t.isv)}</td></tr></tbody>`;
+      imprimirEventoHtml("Factura de Compra", [["Proveedor", f.proveedor], ["RTN", f.rtn], ["Nº Factura", f.numero], ["Fecha", f.fecha], ["CAI", f.cai], ["Condición", f.condicion]], filas, fmtL(t.total));
+    }
+
+    // --- GASTOS ESPECIALES (DESCUENTO MENSUAL AUTOMÁTICO + ABONO MANUAL) ---
+    let espEditId = null, espConfirmId = null;
+    function mesesTranscurridos(fechaInicio, mesRef) {
+      if (!fechaInicio || fechaInicio.length < 7 || !mesRef || mesRef.length < 7) return 0;
+      const [y0, m0] = fechaInicio.slice(0, 7).split("-").map(Number);
+      const [y1, m1] = mesRef.slice(0, 7).split("-").map(Number);
+      return Math.max(0, (y1 - y0) * 12 + (m1 - m0));
+    }
+    function calcEspMetrics(e, mesRef = (typeof mesEsp !== "undefined" && mesEsp?.value) ? mesEsp.value : hoy.slice(0, 7)) {
+      const total = numVal(e.montoTotal);
+      if (e.modalidad !== "cuotas") {
+        return { total, cuota: total, totalCuotas: 1, pagadas: e.pagadoContado ? 1 : 0, restantes: e.pagadoContado ? 0 : 1, falta: e.pagadoContado ? 0 : total };
+      }
+      const totalCuotas = Math.max(1, parseInt(e.totalCuotas, 10) || 1);
+      const manualPagadas = Math.max(0, parseInt(e.pagadas, 10) || 0);
+      const autoPagadas = Math.min(totalCuotas, mesesTranscurridos(e.fecha, mesRef));
+      const pagadas = e.pagadoContado ? totalCuotas : Math.min(totalCuotas, Math.max(manualPagadas, autoPagadas));
+      const restantes = Math.max(0, totalCuotas - pagadas);
+      const cuota = numVal(e.cuotaMonto) > 0 ? numVal(e.cuotaMonto) : total / totalCuotas;
+      const falta = Math.max(0, total - pagadas * cuota);
+      return { total, cuota, totalCuotas, pagadas, restantes, falta };
+    }
+    function abonarCuotaEsp(id) {
+      const e = (db.especiales || []).find((x) => x.id === id);
+      if (!e || e.modalidad !== "cuotas") return;
+      const totalCuotas = Math.max(1, parseInt(e.totalCuotas, 10) || 1);
+      const mes = mesEsp.value || hoy.slice(0, 7);
+      const m = calcEspMetrics(e, mes);
+      const nextPagadas = Math.min(totalCuotas, m.pagadas + 1);
+      e.pagadas = String(nextPagadas);
+      if (nextPagadas >= totalCuotas) {
+        e.pagadoContado = true;
+        e.fechaPagoContado = hoy;
+      }
+      renderEspeciales();
+    }
+    function calcEspecialesBalance(mes) {
+      const list = db.especiales || [];
+      let contadoMes = 0, cuotasMes = 0, pendienteTotal = 0;
+      list.forEach((e) => {
+        const m = calcEspMetrics(e, mes), mesInicio = (e.fecha || hoy).slice(0, 7);
+        if (e.pagadoContado) { if ((e.fechaPagoContado || e.fecha || hoy).slice(0, 7) === mes) contadoMes += m.total; return; }
+        if (e.modalidad === "contado") { if (mesInicio === mes) contadoMes += m.total; }
+        else if (m.restantes > 0 && mesInicio <= mes) { cuotasMes += m.cuota; pendienteTotal += m.falta; }
+      });
+      return { contadoMes, cuotasMes, pendienteTotal, totalBalance: contadoMes + cuotasMes };
+    }
+    function abrirModalEspecial(id = null) { espEditId = id; const e = id ? (db.especiales || []).find((x) => x.id === id) : null; modalEspTitulo.textContent = e ? "Editar Gasto Especial" : "Nuevo Gasto Especial"; eNombre.value = e?.nombre ?? ""; eFecha.value = e?.fecha ?? hoy; eModalidad.value = e?.modalidad ?? "contado"; eMontoTotal.value = e?.montoTotal ?? ""; eTotalCuotas.value = e?.totalCuotas ?? "6"; ePagadas.value = e?.pagadas ?? "0"; eCuotaMonto.value = e?.cuotaMonto ?? ""; toggleCuotasBox(); modalEspecial.classList.remove("hidden"); }
+    function cerrarModalEspecial() { espEditId = null; modalEspecial.classList.add("hidden"); }
+    function toggleCuotasBox() { boxCuotas.classList.toggle("hidden", eModalidad.value !== "cuotas"); calcPreviewCuotas(); }
+    function calcPreviewCuotas() { const mes = mesEsp.value || hoy.slice(0, 7); const m = calcEspMetrics({ fecha: eFecha.value || hoy, modalidad: eModalidad.value, montoTotal: eMontoTotal.value, totalCuotas: eTotalCuotas.value, pagadas: ePagadas.value, cuotaMonto: eCuotaMonto.value }, mes); prevCuota.textContent = fmtL(m.cuota); prevLlevamos.textContent = `${m.pagadas} / ${m.totalCuotas}`; prevFalta.textContent = fmtL(m.falta); }
+    function guardarModalEspecial() { const prev = espEditId ? (db.especiales || []).find((x) => x.id === espEditId) : null; const payload = { id: espEditId || crypto.randomUUID(), nombre: eNombre.value.trim() || "Gasto especial", fecha: eFecha.value || hoy, modalidad: eModalidad.value, montoTotal: eMontoTotal.value, totalCuotas: eTotalCuotas.value, pagadas: ePagadas.value, cuotaMonto: eCuotaMonto.value, pagadoContado: !!prev?.pagadoContado, fechaPagoContado: prev?.fechaPagoContado || null }; const idx = (db.especiales || []).findIndex((x) => x.id === payload.id); if (idx >= 0) db.especiales[idx] = payload; else db.especiales.push(payload); cerrarModalEspecial(); renderEspeciales(); }
+    function pedirPagoContadoEsp(id) { espConfirmId = id; modalConfirmEsp.classList.remove("hidden"); }
+    function cerrarConfirmEsp() { espConfirmId = null; modalConfirmEsp.classList.add("hidden"); }
+    function confirmarPagoContadoEsp() { if (!espConfirmId) return; const e = (db.especiales || []).find((x) => x.id === espConfirmId); if (e) { e.pagadoContado = true; e.fechaPagoContado = hoy; } cerrarConfirmEsp(); renderEspeciales(); }
+    function renderEspeciales() {
+      const mes = mesEsp.value || hoy.slice(0, 7), list = db.especiales || [];
+      espCardsGrid.innerHTML = list.length ? list.map((e) => { const m = calcEspMetrics(e, mes), esCuota = e.modalidad === "cuotas" && !e.pagadoContado, pct = esCuota ? Math.min(100, Math.round((m.pagadas / Math.max(1, m.totalCuotas)) * 100)) : 100; return `<article class="esp-card"><div><div class="esp-card-head"><div class="min-w-0"><div class="font-bold text-sm truncate">${esc(e.nombre)}</div><div class="text-[11px] text-slate-300 mt-0.5">${e.pagadoContado ? "Pagado: " + esc(e.fechaPagoContado || hoy) : "Inicio: " + esc(e.fecha)}</div></div><span class="badge shrink-0 ${esCuota ? "badge-closed" : ""}">${e.pagadoContado ? "Pagado contado" : (esCuota ? "En cuotas" : "Contado")}</span></div><div class="p-4 space-y-3"><div class="flex items-baseline justify-between border-b border-slate-100 pb-2.5"><span class="kpi-lbl">Monto total</span><strong class="num text-base text-slate-900">${fmtL(m.total)}</strong></div>${esCuota ? `<div class="space-y-1.5"><div class="flex justify-between text-[11px] font-semibold text-slate-600"><span>Progreso: ${m.pagadas} de ${m.totalCuotas} cuotas</span><span>${pct}%</span></div><div class="esp-progress-track"><div class="esp-progress-fill" style="width:${pct}%"></div></div></div><div class="grid grid-cols-2 gap-2 pt-1"><div class="rounded-xl border border-amber-200 bg-amber-50/70 p-2.5"><span class="kpi-lbl text-amber-900 block">Cuota / mes</span><strong class="num text-sm text-amber-900">${fmtL(m.cuota)}</strong></div><div class="rounded-xl border border-rose-200 bg-rose-50/60 p-2.5"><span class="kpi-lbl text-rose-900 block">Falta pagar</span><strong class="num text-sm text-rose-700">${fmtL(m.falta)}</strong></div></div>` : `<div class="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-900">${e.pagadoContado ? "Liquidado de contado e integrado al Balance del mes." : "Pago único pendiente de liquidación."}</div>`}</div></div><div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 no-print"><div class="flex items-center gap-1.5"><button onclick="abrirModalEspecial('${e.id}')" class="btn btn-ghost py-1.5">Editar</button>${esCuota ? `<button onclick="abonarCuotaEsp('${e.id}')" class="btn btn-green py-1.5">+1 cuota</button>` : ""}</div>${e.pagadoContado ? `<span class="text-xs font-semibold text-emerald-700">En Balance</span>` : `<button onclick="pedirPagoContadoEsp('${e.id}')" class="btn btn-dark py-1.5">Se pagara de contado hoy</button>`}</div></article>`; }).join("") : `<div class="col-span-full surface p-10 text-center text-xs text-slate-500">Sin gastos especiales registrados.</div>`;
+      const b = calcEspecialesBalance(mes); espSumContado.textContent = fmtL(b.contadoMes); espSumCuotasMes.textContent = fmtL(b.cuotasMes); espSumPendiente.textContent = fmtL(b.pendienteTotal); saveDB();
+    }
+
+    // --- CORTES, BALANCE & ARCHIVO DE BALANCES ---
+    const enRango = (f, r) => { const d = +f.slice(8, 10); return r === "q1" ? d <= 15 : r === "q2" ? d >= 16 : r === "semanal_1" ? d <= 7 : r === "semanal_2" ? d <= 14 : r === "semanal_3" ? d <= 21 : r === "semanal_4" ? d >= 22 : true; };
+    const filtrarCierresDiarios = (mes, r) => Object.values(db.cierres || {}).filter((c) => c.fecha.startsWith(mes + "-") && enRango(c.fecha, r)).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    const filtrarCortesDom = (mes, r) => Object.values(db.cierresDomicilio || {}).filter((c) => c.periodo === mes && (r === "mensual" || c.quincena === r)).sort((a, b) => a.key.localeCompare(b.key));
+    function renderCortes() {
+      const tipo = tipoReporte.value, mes = mesCorte.value || hoy.slice(0, 7), r = rangoCorte.value;
+      wrapCorteDiario.classList.toggle("hidden", tipo !== "diario"); wrapCorteDom.classList.toggle("hidden", tipo === "diario");
+      if (tipo === "diario") {
+        const list = filtrarCierresDiarios(mes, r);
+        cortesDiarioBody.innerHTML = list.length ? list.map((c) => `<tr><td class="px-3 py-2 text-xs font-semibold">${esc(c.fecha)}</td><td class="px-3 py-2 text-xs"><span class="badge">Cerrado</span></td><td class="px-3 py-2 num text-xs text-emerald-700">${fmtL(c.ing)}</td><td class="px-3 py-2 num text-xs text-rose-700">${fmtL(c.gas)}</td><td class="px-3 py-2 num text-xs font-semibold">${fmtL(c.net)}</td><td class="px-3 py-2 num text-xs">${fmtL(c.contado)}</td><td class="px-3 py-2 num text-xs">${fmtL(c.dif)}</td><td class="px-3 py-2 text-center no-print"><button onclick="pdfCorteDiario('${c.fecha}')" class="btn btn-ghost py-1">PDF</button></td></tr>`).join("") : `<tr><td colspan="8" class="p-6 text-center text-xs text-slate-500">Sin cierres.</td></tr>`;
+        corteVal1.textContent = fmtL(list.reduce((s, c) => s + c.ing, 0)); corteVal2.textContent = fmtL(list.reduce((s, c) => s + c.gas, 0)); corteVal3.textContent = fmtL(list.reduce((s, c) => s + c.net, 0)); corteVal4.textContent = fmtL(list.reduce((s, c) => s + c.dif, 0));
+      } else {
+        const list = filtrarCortesDom(mes, r);
+        cortesDomBody.innerHTML = list.length ? list.map((c) => `<tr><td class="px-3 py-2 text-xs font-semibold">${esc(c.key)}</td><td class="px-3 py-2 text-xs text-slate-600">${esc(c.cerradoEn)}</td><td class="px-3 py-2 num text-xs">${fmtL(c.cob)}</td><td class="px-3 py-2 num text-xs text-rose-700">${fmtL(c.enf)}</td><td class="px-3 py-2 num text-xs text-rose-700">${fmtL(c.seg)}</td><td class="px-3 py-2 num text-xs font-bold text-emerald-700">${fmtL(c.util)}</td><td class="px-3 py-2 text-center no-print"><button onclick="pdfCorteDom('${c.key}')" class="btn btn-ghost py-1">PDF</button></td></tr>`).join("") : `<tr><td colspan="7" class="p-6 text-center text-xs text-slate-500">Sin cortes.</td></tr>`;
+        corteVal1.textContent = fmtL(list.reduce((s, c) => s + c.cob, 0)); corteVal2.textContent = fmtL(list.reduce((s, c) => s + c.enf, 0)); corteVal3.textContent = fmtL(list.reduce((s, c) => s + c.util, 0)); corteVal4.textContent = fmtL(list.reduce((s, c) => s + c.seg, 0));
+      }
+    }
+    function pdfCorteDiario(f) { const c = db.cierres[f]; if (c) imprimirEventoHtml("Cierre Diario", [["Fecha", f], ["Cerrado", c.cerradoEn], ["Estado", "Cerrado"]], `<thead><tr><th>Rubro</th><th class="num">Monto</th></tr></thead><tbody><tr><td>Ingresos</td><td class="num">${fmtL(c.ing)}</td></tr><tr><td>Egresos</td><td class="num">${fmtL(c.gas)}</td></tr><tr><td>Neto</td><td class="num">${fmtL(c.net)}</td></tr><tr><td>Contado</td><td class="num">${fmtL(c.contado)}</td></tr><tr><td>Diferencia</td><td class="num">${fmtL(c.dif)}</td></tr></tbody>`, fmtL(c.net)); }
+    function pdfCorteDom(k) { const c = db.cierresDomicilio[k]; if (c) imprimirEventoHtml("Corte Domicilio", [["Corte", k], ["Registrado", c.cerradoEn], ["Periodo", c.periodo]], `<thead><tr><th>Rubro</th><th class="num">Monto</th></tr></thead><tbody><tr><td>Cobrado</td><td class="num">${fmtL(c.cob)}</td></tr><tr><td>Enfermería</td><td class="num">${fmtL(c.enf)}</td></tr><tr><td>Seguridad</td><td class="num">${fmtL(c.seg)}</td></tr></tbody>`, fmtL(c.util)); }
+    function imprimirAmbosReportes() { const mes = mesCorte.value || hoy.slice(0, 7), r = rangoCorte.value, d = filtrarCierresDiarios(mes, r), m = filtrarCortesDom(mes, r); const filas = `<thead><tr><th>Tipo</th><th>Referencia</th><th class="num">Ingreso/Cobro</th><th class="num">Egreso/Deducc.</th><th class="num">Neto</th></tr></thead><tbody>` + d.map((c) => `<tr><td>Diario</td><td>${esc(c.fecha)}</td><td class="num">${fmtL(c.ing)}</td><td class="num">${fmtL(c.gas)}</td><td class="num">${fmtL(c.net)}</td></tr>`).join("") + m.map((c) => `<tr><td>Domicilio</td><td>${esc(c.key)}</td><td class="num">${fmtL(c.cob)}</td><td class="num">${fmtL(c.enf + c.seg)}</td><td class="num">${fmtL(c.util)}</td></tr>`).join("") + `</tbody>`; imprimirEventoHtml("Reporte Consolidado", [["Mes", mes], ["Rango", r], ["Registros", String(d.length + m.length)]], filas); }
+
+    const getFijosMes = (mes) => (db.fijos[mes] ??= [{ id: crypto.randomUUID(), rubro: "Alquiler de local", detalle: "", monto: "" }]);
+    function addFijoRow() { getFijosMes(mesBalance.value || hoy.slice(0, 7)).push({ id: crypto.randomUUID(), rubro: "", detalle: "", monto: "" }); saveDB(); renderBalance(); }
+    function updFijo(id, k, v) { const r = getFijosMes(mesBalance.value || hoy.slice(0, 7)).find((x) => x.id === id); if (!r) return; r[k] = v; saveDB(); if (k === "monto") calcBalanceTotals(); }
+    function delFijo(id) { const mes = mesBalance.value || hoy.slice(0, 7); db.fijos[mes] = getFijosMes(mes).filter((x) => x.id !== id); saveDB(); renderBalance(); }
+    function onBalanceMetaChange() { db.adelantados[mesBalance.value || hoy.slice(0, 7)] = balAdel.value; saveDB(); calcBalanceTotals(); }
+    function computeBalanceSnapshot(mes) {
+      const libroNet = filtrarCierresDiarios(mes, "mensual").reduce((s, c) => s + c.net, 0);
+      const doms = filtrarCortesDom(mes, "mensual");
+      const domUtil = doms.length ? doms.reduce((s, c) => s + c.util, 0) : calcDomMes(mes).util;
+      const adel = numVal(db.adelantados?.[mes]);
+      const bp = db.balancePlanilla?.[mes] || { q1: 0, q2: 0 };
+      const q1Vivo = calcQuincenaTotal(mes, "q1").total;
+      const q2Vivo = calcQuincenaTotal(mes, "q2").total;
+      const planillaTot = ((bp.q1 || 0) + (bp.q2 || 0)) > 0 ? ((bp.q1 || 0) + (bp.q2 || 0)) : (q1Vivo + q2Vivo);
+      const fijosTot = getFijosMes(mes).reduce((s, r) => s + numVal(r.monto), 0);
+      const espTot = calcEspecialesBalance(mes).totalBalance;
+      const util = libroNet + domUtil + adel - planillaTot - fijosTot - espTot;
+      const bancosSnap = Object.fromEntries(BANCOS.map((b) => [b, numVal(db.bancos[b])]));
+      return { mes, libroNet, domUtil, adel, planillaTot, fijosTot, espTot, util, bancosTot: Object.values(bancosSnap).reduce((s, v) => s + v, 0), bancos: bancosSnap };
+    }
+    function renderBalance() {
+      const mes = mesBalance.value || hoy.slice(0, 7); balAdel.value = db.adelantados?.[mes] ?? ""; balAdelPrint.textContent = fmtL(numVal(balAdel.value));
+      const snapGuardado = db.balancesCerrados?.[mes];
+      balEstadoGuardado.textContent = snapGuardado ? `Guardado en archivo (${snapGuardado.cerradoEn})` : "Sin cierre guardado aún";
+      fijosBody.innerHTML = getFijosMes(mes).map((r) => `<tr><td class="px-2 py-1"><input class="cell-input" value="${esc(r.rubro)}" oninput="updFijo('${r.id}','rubro',this.value)"></td><td class="px-2 py-1"><input class="cell-input" value="${esc(r.detalle)}" oninput="updFijo('${r.id}','detalle',this.value)"></td><td class="px-2 py-1"><input class="cell-input num text-rose-700" value="${esc(r.monto)}" placeholder="0.00" oninput="updFijo('${r.id}','monto',this.value)"></td><td class="px-2 py-1 text-center no-print"><button onclick="delFijo('${r.id}')" class="text-slate-400 hover:text-rose-600 font-bold">×</button></td></tr>`).join("");
+      bancosGrid.innerHTML = BANCOS.map((b) => `<div class="border border-slate-200 rounded-xl p-3 bg-slate-50/40"><label class="kpi-lbl block mb-1">${esc(b)}</label><input class="ctrl w-full num" value="${esc(db.bancos[b] ?? "")}" placeholder="0.00" oninput="db.bancos['${b}']=this.value;saveDB();calcBalanceTotals();"></div>`).join("");
+      calcBalanceTotals();
+    }
+    function calcBalanceTotals() {
+      const mes = mesBalance.value || hoy.slice(0, 7), s = computeBalanceSnapshot(mes);
+      balAdelPrint.textContent = fmtL(s.adel); balLibroNet.textContent = fmtL(s.libroNet); balDomUtil.textContent = fmtL(s.domUtil); balPlanilla.textContent = fmtL(s.planillaTot); balFijos.textContent = fmtL(s.fijosTot); balEspeciales.textContent = fmtL(s.espTot);
+      balUtilNeta.textContent = fmtL(s.util); balUtilNeta.className = "num " + (s.util >= 0 ? "text-emerald-700" : "text-rose-700"); balBancosTot.textContent = fmtL(s.bancosTot);
+    }
+    function guardarBalanceCerrado() {
+      const mes = mesBalance.value || hoy.slice(0, 7), snap = computeBalanceSnapshot(mes);
+      db.balancesCerrados[mes] = { ...snap, cerradoEn: new Date().toLocaleString("es-HN") };
+      saveDB(); renderBalance();
+    }
+    function renderTodosBalances() {
+      const all = Object.values(db.balancesCerrados || {}).sort((a, b) => b.mes.localeCompare(a.mes));
+      const years = [...new Set(all.map((x) => x.mes.slice(0, 4)))];
+      const prevYear = filtroAnioBal.value;
+      filtroAnioBal.innerHTML = `<option value="">Todos</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join("");
+      if (years.includes(prevYear)) filtroAnioBal.value = prevYear;
+      const anio = filtroAnioBal.value, mesSel = filtroMesBal.value;
+      const list = all.filter((x) => (!anio || x.mes.startsWith(anio + "-")) && (!mesSel || x.mes.slice(5, 7) === mesSel));
+      todosBalancesGrid.innerHTML = list.length ? list.map((b) => `<article class="esp-card"><div><div class="esp-card-head"><div class="min-w-0"><div class="font-bold text-sm">Balance ${esc(b.mes)}</div><div class="text-[11px] text-slate-300 mt-0.5">Cerrado: ${esc(b.cerradoEn)}</div></div><span class="badge">Cerrado</span></div><div class="p-4 space-y-1.5 text-xs"><div class="flex justify-between"><span>Neto Libro Diario</span><strong class="num">${fmtL(b.libroNet)}</strong></div><div class="flex justify-between"><span>Neto Domicilio</span><strong class="num text-emerald-700">${fmtL(b.domUtil)}</strong></div><div class="flex justify-between"><span>Adelantados</span><strong class="num">${fmtL(b.adel)}</strong></div><div class="flex justify-between"><span>Planilla</span><strong class="num text-rose-700">−${fmtL(b.planillaTot)}</strong></div><div class="flex justify-between"><span>Gastos Fijos</span><strong class="num text-rose-700">−${fmtL(b.fijosTot)}</strong></div><div class="flex justify-between"><span>Gastos Especiales</span><strong class="num text-amber-700">−${fmtL(b.espTot)}</strong></div><div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-bold"><span>Utilidad Neta</span><span class="num ${b.util >= 0 ? "text-emerald-700" : "text-rose-700"}">${fmtL(b.util)}</span></div><div class="flex justify-between pt-1 text-slate-500"><span>Total Bancos</span><strong class="num text-slate-800">${fmtL(b.bancosTot)}</strong></div></div></div><div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 no-print"><button onclick="pdfBalanceCerrado('${b.mes}')" class="btn btn-dark py-1.5">PDF</button><button onclick="delBalanceCerrado('${b.mes}')" class="btn btn-ghost py-1.5 text-rose-700">Eliminar</button></div></article>`).join("") : `<div class="col-span-full surface p-10 text-center text-xs text-slate-500">No hay balances guardados para el filtro seleccionado. Usa <strong>Guardar balance</strong> en Balance Mensual.</div>`;
+      saveDB();
+    }
+    function pdfBalanceCerrado(mes) { const b = db.balancesCerrados?.[mes]; if (!b) return; const filas = `<thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody><tr><td>Neto Libro Diario</td><td class="num">${fmtL(b.libroNet)}</td></tr><tr><td>Neto Clínica Domicilio</td><td class="num">${fmtL(b.domUtil)}</td></tr><tr><td>Cobros Adelantados</td><td class="num">${fmtL(b.adel)}</td></tr><tr><td>Menos: Pago Planilla</td><td class="num">${fmtL(b.planillaTot)}</td></tr><tr><td>Menos: Gastos Fijos</td><td class="num">${fmtL(b.fijosTot)}</td></tr><tr><td>Menos: Gastos Especiales</td><td class="num">${fmtL(b.espTot)}</td></tr><tr><td>Total Bancos</td><td class="num">${fmtL(b.bancosTot)}</td></tr></tbody>`; imprimirEventoHtml("Balance Mensual Cerrado", [["Periodo", b.mes], ["Cerrado", b.cerradoEn], ["Estado", "Archivado"]], filas, fmtL(b.util)); }
+    function delBalanceCerrado(mes) { delete db.balancesCerrados[mes]; renderTodosBalances(); }
+
+    const mesActual = hoy.slice(0, 7);
+    fechaLibro.value = hoy; periodoDom.value = mesActual; periodoPlanilla.value = mesActual; mesCorte.value = mesActual; mesInv.value = mesActual; mesEsp.value = mesActual; mesBalance.value = mesActual;
+    saveDB(); renderDiario();
   </script>
 </body>
 </html>
