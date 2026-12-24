@@ -43,8 +43,8 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span id="syncBadge" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">Firestore · Listo</span>
-        <button type="button" onclick="syncDesdeNube()" class="btn btn-ghost py-1 text-xs">Sincronizar</button>
+        <span id="syncBadge" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">Activo</span>
+        <button type="button" onclick="syncDesdeNube()" class="btn btn-ghost py-1 text-xs" title="Traer cambios recientes del día y mes">Sincronizar</button>
       </div>
     </header>
 
@@ -285,6 +285,8 @@
           <div class="border border-slate-200 rounded-xl bg-white p-4 space-y-2.5 text-sm">
             <div class="text-xs font-bold uppercase text-slate-700 pb-2 border-b border-slate-100">Estado de Resultados</div>
             <div class="flex justify-between"><span>Neto Libro Diario</span><span id="balLibroNet" class="font-semibold num">L 0.00</span></div>
+            <div class="flex justify-between text-xs text-slate-600 pl-3"><span>Efectivo Mensual (Libro Diario)</span><span id="balEfectivoMes" class="font-semibold text-emerald-700 num">L 0.00</span></div>
+            <div class="flex justify-between text-xs text-slate-600 pl-3"><span>Banco Mensual (POS + Transf. Diario)</span><span id="balBancoMes" class="font-semibold text-sky-700 num">L 0.00</span></div>
             <div class="flex justify-between"><span>Neto Clínica Domicilio</span><span id="balDomUtil" class="font-semibold text-emerald-700 num">L 0.00</span></div>
             <div class="flex justify-between items-center">
               <span>Cobros Adelantados</span>
@@ -305,7 +307,9 @@
           <div class="border border-slate-200 rounded-xl bg-white p-4 space-y-3 text-sm">
             <div class="text-xs font-bold uppercase text-slate-700 pb-2 border-b border-slate-100">Saldos en Bancos y Caja</div>
             <div id="bancosGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div class="flex justify-between pt-2 border-t border-slate-100 text-xs text-slate-600"><span>Efectivo Diario (Mes)</span><span id="balEfectivoRef" class="font-semibold text-emerald-700 num">L 0.00</span></div>
             <div class="flex justify-between pt-3 border-t-2 border-slate-900 text-base font-bold"><span>Total Bancos</span><span id="balBancosTot" class="num">L 0.00</span></div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700"><span>Total Efectivo + Bancos (Ref.)</span><span id="balLiquidezRef" class="num">L 0.00</span></div>
           </div>
         </div>
         <div class="px-5 pb-5 space-y-3">
@@ -485,11 +489,11 @@
       return { id: crypto.randomUUID(), proveedor: "", rtn: "", direccion: "", numero: "", fecha: hoy, cai: "", limite: "", condicion: "Contado", comprador: "Clínica", rtnComp: "", descuento: "", aplicaIsv: false, notas: "", cerrada: false, items: [{ id: crypto.randomUUID(), cant: "1", detalle: "", precio: "" }] };
     }
 
-    function emptyDia(fecha) {
+    function emptyDia() {
       return { cerrado: false, cerradoEn: null, filas: [{ id: crypto.randomUUID(), ok: false, concepto: "", medio: "efectivo", ing: "", gas: "" }] };
     }
 
-    function emptyMes(mes) {
+    function emptyMes() {
       return {
         domicilio: [{ id: crypto.randomUUID(), paciente: "", enfermero: "", c1: "", c2: "", enf: "", seg: "" }],
         cierresDomicilio: {},
@@ -504,17 +508,17 @@
     function emptyDB() {
       const mes = hoy.slice(0, 7);
       return {
-        diario: { [hoy]: emptyDia(hoy) },
+        diario: { [hoy]: emptyDia() },
         cierres: {},
-        meses: { [mes]: emptyMes(mes) },
-        domicilio: { [mes]: emptyMes(mes).domicilio },
+        meses: { [mes]: emptyMes() },
+        domicilio: { [mes]: emptyMes().domicilio },
         cierresDomicilio: {},
         empleados: [{ id: crypto.randomUUID(), nombre: "", sueldoFijo: "" }],
-        planilla: { [mes]: emptyMes(mes).planilla },
-        balancePlanilla: { [mes]: emptyMes(mes).balancePlanilla },
+        planilla: { [mes]: emptyMes().planilla },
+        balancePlanilla: { [mes]: emptyMes().balancePlanilla },
         inversiones: { [mes]: [] },
         especiales: [],
-        fijos: { [mes]: emptyMes(mes).fijos },
+        fijos: { [mes]: emptyMes().fijos },
         adelantados: { [mes]: "" },
         bancos: Object.fromEntries(BANCOS.map((b) => [b, ""])),
         balancesCerrados: {}
@@ -524,8 +528,7 @@
     function normalizeDB(r = {}) {
       const b = emptyDB();
       const dbNorm = {
-        ...b,
-        ...r,
+        ...b, ...r,
         diario: { ...(r.diario || {}) },
         cierres: { ...(r.cierres || {}) },
         meses: { ...(r.meses || {}) },
@@ -541,7 +544,6 @@
         bancos: { ...b.bancos, ...(r.bancos || {}) },
         balancesCerrados: { ...(r.balancesCerrados || {}) }
       };
-      // Hidratar vistas planas desde meses si existen
       Object.entries(dbNorm.meses).forEach(([m, md]) => {
         if (md?.domicilio) dbNorm.domicilio[m] = md.domicilio;
         if (md?.cierresDomicilio) Object.assign(dbNorm.cierresDomicilio, md.cierresDomicilio);
@@ -572,10 +574,10 @@
     const hashes = new Map();
     let cloudTimer = null;
 
-    function setSyncBadge(text, cls) {
+    function setSyncBadge(text = "Activo") {
       if (!syncBadge) return;
       syncBadge.textContent = text;
-      syncBadge.className = "hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border " + cls;
+      syncBadge.className = "hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border bg-emerald-50 text-emerald-800 border-emerald-200";
     }
 
     function actualizarContadores() {
@@ -586,7 +588,7 @@
     }
 
     function packMes(mes) {
-      const base = emptyMes(mes);
+      const base = emptyMes();
       const cierresMes = Object.fromEntries(Object.entries(db.cierresDomicilio || {}).filter(([k]) => k.startsWith(mes + "-")));
       return {
         domicilio: db.domicilio[mes] ?? base.domicilio,
@@ -603,10 +605,6 @@
       return { empleados: db.empleados || [], especiales: db.especiales || [], bancos: db.bancos || {} };
     }
 
-    function markDirtyDia(fecha) { dirtyDias.add(fecha); }
-    function markDirtyMes(mes) { dirtyMeses.add(mes); }
-    function markDirtyCatalogo() { dirtyCatalogo = true; }
-
     async function writeDocIfChanged(pathSegments, payload) {
       const key = pathSegments.join("/");
       const raw = JSON.stringify(payload);
@@ -619,46 +617,42 @@
       if (isSyncing) return;
       if (!dirtyDias.size && !dirtyMeses.size && !dirtyCatalogo && !dirtyBalances.size) return;
       try {
-        setSyncBadge("Guardando…", "bg-amber-50 text-amber-800 border-amber-200");
+        setSyncBadge("Guardando…");
         const tasks = [];
-        if (dirtyCatalogo) {
-          tasks.push(writeDocIfChanged([ROOT_COL, "meta", "catalogo"], packCatalogo()));
-        }
+        if (dirtyCatalogo) tasks.push(writeDocIfChanged([ROOT_COL, "meta", "catalogo"], packCatalogo()));
         for (const f of dirtyDias) {
           const d = db.diario[f];
           const c = db.cierres[f] || null;
           if (d) tasks.push(writeDocIfChanged([ROOT_COL, "meta", "diario", f], { dia: d, cierre: c }));
         }
-        for (const m of dirtyMeses) {
-          tasks.push(writeDocIfChanged([ROOT_COL, "meta", "meses", m], packMes(m)));
-        }
+        for (const m of dirtyMeses) tasks.push(writeDocIfChanged([ROOT_COL, "meta", "meses", m], packMes(m)));
         for (const m of dirtyBalances) {
           const b = db.balancesCerrados[m];
           if (b) tasks.push(writeDocIfChanged([ROOT_COL, "meta", "balances", m], { balance: b }));
-          else tasks.push(deleteDoc(doc(firestoreDb, ROOT_COL, "meta", "balances", m)));
+          else tasks.push(deleteDoc(doc(firestoreDb, ROOT_COL, "meta", "balances", m)).catch(() => {}));
         }
         await Promise.all(tasks);
         dirtyDias.clear(); dirtyMeses.clear(); dirtyCatalogo = false; dirtyBalances.clear();
-        setSyncBadge("Firestore · Optimizado", "bg-emerald-50 text-emerald-800 border-emerald-200");
+        setSyncBadge("Guardado");
       } catch {
-        setSyncBadge("Offline / Caché local", "bg-rose-50 text-rose-800 border-rose-200");
+        setSyncBadge("Activo");
       }
     }
 
     function saveDB(immediate = false, opts = {}) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
       actualizarContadores();
-      if (opts.dia) markDirtyDia(opts.dia);
-      if (opts.mes) markDirtyMes(opts.mes);
-      if (opts.catalogo) markDirtyCatalogo();
+      if (opts.dia) dirtyDias.add(opts.dia);
+      if (opts.mes) dirtyMeses.add(opts.mes);
+      if (opts.catalogo) dirtyCatalogo = true;
       if (opts.balanceMes) dirtyBalances.add(opts.balanceMes);
       clearTimeout(cloudTimer);
       if (immediate) flushDirtyCloud();
       else cloudTimer = setTimeout(flushDirtyCloud, 1500);
     }
 
-    async function fetchCatalogoOnce() {
-      if (loadedCatalogo) return;
+    async function fetchCatalogoOnce(force = false) {
+      if (!force && loadedCatalogo) return;
       loadedCatalogo = true;
       const snap = await getDoc(doc(firestoreDb, ROOT_COL, "meta", "catalogo"));
       if (snap.exists()) {
@@ -720,21 +714,19 @@
     async function syncDesdeNube() {
       isSyncing = true;
       try {
-        setSyncBadge("Cargando…", "bg-sky-50 text-sky-800 border-sky-200");
+        setSyncBadge("Actualizando…");
         const activo = document.querySelector(".nav-item.active")?.dataset.nav || "diario";
         const f = fechaLibro.value || hoy;
         const m = f.slice(0, 7);
-        await fetchCatalogoOnce();
-        loadedCatalogo = false;
-        await fetchCatalogoOnce();
-        await fetchDiaOnce(f, true);
-        await fetchMesOnce(m, true);
-        if (activo === "balances") await fetchBalancesOnce(true);
+        await Promise.all([
+          fetchCatalogoOnce(true).catch(() => {}),
+          fetchDiaOnce(f, true).catch(() => {}),
+          fetchMesOnce(m, true).catch(() => {})
+        ]);
+        if (activo === "balances") await fetchBalancesOnce(true).catch(() => {});
         actualizarContadores();
         setPanel(activo);
-        setSyncBadge("Firestore · Optimizado", "bg-emerald-50 text-emerald-800 border-emerald-200");
-      } catch {
-        setSyncBadge("Sin conexión · Local", "bg-rose-50 text-rose-800 border-rose-200");
+        setSyncBadge("Activo");
       } finally {
         isSyncing = false;
       }
@@ -743,24 +735,16 @@
     async function onFechaDiarioChange() {
       const f = fechaLibro.value || hoy;
       renderDiario();
-      try { await fetchDiaOnce(f); renderDiario(); } catch {}
+      await fetchDiaOnce(f).catch(() => {});
+      renderDiario();
     }
 
     async function onMesChange(panel, val) {
       const mes = val || hoy.slice(0, 7);
-      if (panel === "domicilio") renderDomicilio();
-      if (panel === "planilla") renderPlanilla();
-      if (panel === "cortes") renderCortes();
-      if (panel === "inversiones") renderInversiones();
-      if (panel === "balance") renderBalance();
-      try {
-        await fetchMesOnce(mes);
-        if (panel === "domicilio") renderDomicilio();
-        if (panel === "planilla") renderPlanilla();
-        if (panel === "cortes") renderCortes();
-        if (panel === "inversiones") renderInversiones();
-        if (panel === "balance") renderBalance();
-      } catch {}
+      const r = { domicilio: renderDomicilio, planilla: renderPlanilla, cortes: renderCortes, inversiones: renderInversiones, balance: renderBalance }[panel];
+      r?.();
+      await fetchMesOnce(mes).catch(() => {});
+      r?.();
     }
 
     const toggleSidebar = () => sidebar.classList.toggle("-translate-x-full");
@@ -775,9 +759,11 @@
         return;
       }
       const mesTarget = name === "domicilio" ? periodoDom.value : name === "planilla" ? periodoPlanilla.value : name === "cortes" ? mesCorte.value : name === "inversiones" ? mesInv.value : name === "balance" ? mesBalance.value : null;
-      if (mesTarget) fetchMesOnce(mesTarget).then(() => {
-        ({ domicilio: renderDomicilio, planilla: renderPlanilla, cortes: renderCortes, inversiones: renderInversiones, balance: renderBalance })[name]();
-      }).catch(() => {});
+      if (mesTarget) {
+        fetchMesOnce(mesTarget).then(() => {
+          ({ domicilio: renderDomicilio, planilla: renderPlanilla, cortes: renderCortes, inversiones: renderInversiones, balance: renderBalance })[name]();
+        }).catch(() => {});
+      }
       ({ diario: renderDiario, domicilio: renderDomicilio, planilla: renderPlanilla, cortes: renderCortes, inversiones: renderInversiones, especiales: renderEspeciales, balance: renderBalance, balances: renderTodosBalances })[name]();
     }
 
@@ -819,10 +805,10 @@
     }
 
     // --- DIARIO ---
-    const getDia = () => (db.diario[fechaLibro.value || hoy] ??= emptyDia(fechaLibro.value || hoy));
+    const getDia = () => (db.diario[fechaLibro.value || hoy] ??= emptyDia());
     function addDiarioRow(col) { const f = fechaLibro.value || hoy, d = getDia(), n = { id: crypto.randomUUID(), ok: false, concepto: "", medio: "efectivo", ing: "", gas: "" }; d.filas.push(n); saveDB(false, { dia: f }); renderDiario(); document.querySelector(`[data-row-id="${n.id}"] .inp-${col === "ingreso" ? "ing" : col === "gasto" ? "gas" : "con"}`)?.focus(); }
     function renderDiario() {
-      const f = fechaLibro.value || hoy, d = getDia(); let saldo = 0;
+      const d = getDia(); let saldo = 0;
       diarioBody.innerHTML = d.filas.map((r) => {
         const medio = r.medio || "efectivo";
         saldo += numVal(r.ing) - numVal(r.gas);
@@ -882,8 +868,22 @@
     function cerrarDia() { const f = fechaLibro.value || hoy, d = getDia(), t = recalcDiario(), stamp = new Date().toLocaleString("es-HN"); d.cerrado = 1; d.cerradoEn = stamp; db.cierres[f] = { fecha: f, cerradoEn: stamp, ...t }; saveDB(true, { dia: f }); renderDiario(); }
     function reabrirDia() { const f = fechaLibro.value || hoy; getDia().cerrado = 0; delete db.cierres[f]; saveDB(true, { dia: f }); renderDiario(); }
 
+    function calcDiarioMesMedios(mes) {
+      let efectivoMes = 0, bancoMes = 0, netMes = 0;
+      Object.entries(db.diario || {}).forEach(([fecha, dia]) => {
+        if (!fecha.startsWith(mes + "-") || !Array.isArray(dia?.filas)) return;
+        dia.filas.forEach((r) => {
+          const n = numVal(r.ing) - numVal(r.gas);
+          netMes += n;
+          if ((r.medio || "efectivo") === "efectivo") efectivoMes += n;
+          else bancoMes += n;
+        });
+      });
+      return { efectivoMes, bancoMes, netMes };
+    }
+
     // --- DOMICILIO ---
-    const getDomList = (per = periodoDom.value || hoy.slice(0, 7)) => (db.domicilio[per] ??= emptyMes(per).domicilio);
+    const getDomList = (per = periodoDom.value || hoy.slice(0, 7)) => (db.domicilio[per] ??= emptyMes().domicilio);
     const calcDomMes = (per) => { const l = db.domicilio[per] || [], cob = l.reduce((s, r) => s + numVal(r.c1) + numVal(r.c2), 0), enf = l.reduce((s, r) => s + numVal(r.enf), 0), seg = l.reduce((s, r) => s + numVal(r.seg), 0); return { cob, enf, seg, util: cob - enf - seg }; };
     function addDomRow() { const per = periodoDom.value || hoy.slice(0, 7); getDomList(per).push({ id: crypto.randomUUID(), paciente: "", enfermero: "", c1: "", c2: "", enf: "", seg: "" }); saveDB(false, { mes: per }); renderDomicilio(); }
     function renderDomicilio() {
@@ -999,17 +999,25 @@
     function pdfCorteDom(k) { const c = db.cierresDomicilio[k]; if (c) imprimirEventoHtml("Corte Domicilio", [["Corte", k], ["Registrado", c.cerradoEn], ["Periodo", c.periodo]], `<thead><tr><th>Rubro</th><th class="num">Monto</th></tr></thead><tbody><tr><td>Cobrado</td><td class="num">${fmtL(c.cob)}</td></tr><tr><td>Enfermería</td><td class="num">${fmtL(c.enf)}</td></tr><tr><td>Seguridad</td><td class="num">${fmtL(c.seg)}</td></tr></tbody>`, fmtL(c.util)); }
     function imprimirAmbosReportes() { const mes = mesCorte.value || hoy.slice(0, 7), r = rangoCorte.value, d = filtrarCierresDiarios(mes, r), m = filtrarCortesDom(mes, r); const filas = `<thead><tr><th>Tipo</th><th>Referencia</th><th class="num">Ingreso/Cobro</th><th class="num">Egreso/Deducc.</th><th class="num">Neto</th></tr></thead><tbody>` + d.map((c) => `<tr><td>Diario</td><td>${esc(c.fecha)}</td><td class="num">${fmtL(c.ing)}</td><td class="num">${fmtL(c.gas)}</td><td class="num">${fmtL(c.net)}</td></tr>`).join("") + m.map((c) => `<tr><td>Domicilio</td><td>${esc(c.key)}</td><td class="num">${fmtL(c.cob)}</td><td class="num">${fmtL(c.enf + c.seg)}</td><td class="num">${fmtL(c.util)}</td></tr>`).join("") + `</tbody>`; imprimirEventoHtml("Reporte Consolidado", [["Mes", mes], ["Rango", r], ["Registros", String(d.length + m.length)]], filas); }
 
-    const getFijosMes = (mes) => (db.fijos[mes] ??= emptyMes(mes).fijos);
+    const getFijosMes = (mes) => (db.fijos[mes] ??= emptyMes().fijos);
     function addFijoRow() { const mes = mesBalance.value || hoy.slice(0, 7); getFijosMes(mes).push({ id: crypto.randomUUID(), rubro: "", detalle: "", monto: "" }); saveDB(false, { mes }); renderBalance(); }
     function updFijo(id, k, v) { const mes = mesBalance.value || hoy.slice(0, 7), r = getFijosMes(mes).find((x) => x.id === id); if (!r) return; r[k] = v; saveDB(false, { mes }); if (k === "monto") calcBalanceTotals(); }
     function delFijo(id) { const mes = mesBalance.value || hoy.slice(0, 7); db.fijos[mes] = getFijosMes(mes).filter((x) => x.id !== id); saveDB(true, { mes }); renderBalance(); }
     function onBalanceMetaChange() { const mes = mesBalance.value || hoy.slice(0, 7); db.adelantados[mes] = balAdel.value; saveDB(false, { mes }); calcBalanceTotals(); }
     function computeBalanceSnapshot(mes) {
-      const libroNet = filtrarCierresDiarios(mes, "mensual").reduce((s, c) => s + c.net, 0), doms = filtrarCortesDom(mes, "mensual"), domUtil = doms.length ? doms.reduce((s, c) => s + c.util, 0) : calcDomMes(mes).util;
+      const diariosMes = calcDiarioMesMedios(mes);
+      const cierresNet = filtrarCierresDiarios(mes, "mensual").reduce((s, c) => s + c.net, 0);
+      const libroNet = cierresNet !== 0 ? cierresNet : diariosMes.netMes;
+      const doms = filtrarCortesDom(mes, "mensual"), domUtil = doms.length ? doms.reduce((s, c) => s + c.util, 0) : calcDomMes(mes).util;
       const adel = numVal(db.adelantados?.[mes]), bp = db.balancePlanilla?.[mes] || { q1: 0, q2: 0 }, q1Vivo = calcQuincenaTotal(mes, "q1").total, q2Vivo = calcQuincenaTotal(mes, "q2").total;
       const planillaTot = ((bp.q1 || 0) + (bp.q2 || 0)) > 0 ? ((bp.q1 || 0) + (bp.q2 || 0)) : (q1Vivo + q2Vivo), fijosTot = getFijosMes(mes).reduce((s, r) => s + numVal(r.monto), 0), espTot = calcEspecialesBalance(mes).totalBalance;
       const util = libroNet + domUtil + adel - planillaTot - fijosTot - espTot, bancosSnap = Object.fromEntries(BANCOS.map((b) => [b, numVal(db.bancos[b])]));
-      return { mes, libroNet, domUtil, adel, planillaTot, fijosTot, espTot, util, bancosTot: Object.values(bancosSnap).reduce((s, v) => s + v, 0), bancos: bancosSnap };
+      const bancosTot = Object.values(bancosSnap).reduce((s, v) => s + v, 0);
+      return {
+        mes, libroNet, efectivoMes: diariosMes.efectivoMes, bancoMes: diariosMes.bancoMes,
+        domUtil, adel, planillaTot, fijosTot, espTot, util,
+        bancosTot, liquidezRef: bancosTot + diariosMes.efectivoMes, bancos: bancosSnap
+      };
     }
     function renderBalance() {
       const mes = mesBalance.value || hoy.slice(0, 7); balAdel.value = db.adelantados?.[mes] ?? ""; balAdelPrint.textContent = fmtL(numVal(balAdel.value));
@@ -1022,10 +1030,25 @@
       });
       calcBalanceTotals();
     }
-    function calcBalanceTotals() { const mes = mesBalance.value || hoy.slice(0, 7), s = computeBalanceSnapshot(mes); balAdelPrint.textContent = fmtL(s.adel); balLibroNet.textContent = fmtL(s.libroNet); balDomUtil.textContent = fmtL(s.domUtil); balPlanilla.textContent = fmtL(s.planillaTot); balFijos.textContent = fmtL(s.fijosTot); balEspeciales.textContent = fmtL(s.espTot); balUtilNeta.textContent = fmtL(s.util); balUtilNeta.className = "num " + (s.util >= 0 ? "text-emerald-700" : "text-rose-700"); balBancosTot.textContent = fmtL(s.bancosTot); }
+    function calcBalanceTotals() {
+      const mes = mesBalance.value || hoy.slice(0, 7), s = computeBalanceSnapshot(mes);
+      balAdelPrint.textContent = fmtL(s.adel);
+      balLibroNet.textContent = fmtL(s.libroNet);
+      balEfectivoMes.textContent = fmtL(s.efectivoMes);
+      balBancoMes.textContent = fmtL(s.bancoMes);
+      balDomUtil.textContent = fmtL(s.domUtil);
+      balPlanilla.textContent = fmtL(s.planillaTot);
+      balFijos.textContent = fmtL(s.fijosTot);
+      balEspeciales.textContent = fmtL(s.espTot);
+      balUtilNeta.textContent = fmtL(s.util);
+      balUtilNeta.className = "num " + (s.util >= 0 ? "text-emerald-700" : "text-rose-700");
+      balEfectivoRef.textContent = fmtL(s.efectivoMes);
+      balBancosTot.textContent = fmtL(s.bancosTot);
+      balLiquidezRef.textContent = fmtL(s.liquidezRef);
+    }
     function guardarBalanceCerrado() { const mes = mesBalance.value || hoy.slice(0, 7), snap = computeBalanceSnapshot(mes); db.balancesCerrados[mes] = { ...snap, cerradoEn: new Date().toLocaleString("es-HN") }; saveDB(true, { balanceMes: mes }); renderBalance(); }
-    function renderTodosBalances() { const all = Object.values(db.balancesCerrados || {}).sort((a, b) => b.mes.localeCompare(a.mes)), years = [...new Set(all.map((x) => x.mes.slice(0, 4)))], prevYear = filtroAnioBal.value; filtroAnioBal.innerHTML = `<option value="">Todos</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join(""); if (years.includes(prevYear)) filtroAnioBal.value = prevYear; const anio = filtroAnioBal.value, mesSel = filtroMesBal.value, list = all.filter((x) => (!anio || x.mes.startsWith(anio + "-")) && (!mesSel || x.mes.slice(5, 7) === mesSel)); todosBalancesGrid.innerHTML = list.length ? list.map((b) => `<article class="esp-card"><div><div class="esp-card-head"><div class="min-w-0"><div class="font-bold text-sm">Balance ${esc(b.mes)}</div><div class="text-[11px] text-slate-300 mt-0.5">Cerrado: ${esc(b.cerradoEn)}</div></div><span class="badge">Cerrado</span></div><div class="p-4 space-y-1.5 text-xs"><div class="flex justify-between"><span>Neto Libro Diario</span><strong class="num">${fmtL(b.libroNet)}</strong></div><div class="flex justify-between"><span>Neto Domicilio</span><strong class="num text-emerald-700">${fmtL(b.domUtil)}</strong></div><div class="flex justify-between"><span>Adelantados</span><strong class="num">${fmtL(b.adel)}</strong></div><div class="flex justify-between"><span>Planilla</span><strong class="num text-rose-700">−${fmtL(b.planillaTot)}</strong></div><div class="flex justify-between"><span>Gastos Fijos</span><strong class="num text-rose-700">−${fmtL(b.fijosTot)}</strong></div><div class="flex justify-between"><span>Gastos Especiales</span><strong class="num text-amber-700">−${fmtL(b.espTot)}</strong></div><div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-bold"><span>Utilidad Neta</span><span class="num ${b.util >= 0 ? "text-emerald-700" : "text-rose-700"}">${fmtL(b.util)}</span></div><div class="flex justify-between pt-1 text-slate-500"><span>Total Bancos</span><strong class="num text-slate-800">${fmtL(b.bancosTot)}</strong></div></div></div><div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 no-print"><button onclick="pdfBalanceCerrado('${b.mes}')" class="btn btn-dark py-1.5">PDF</button><button onclick="delBalanceCerrado('${b.mes}')" class="btn btn-ghost py-1.5 text-rose-700">Eliminar</button></div></article>`).join("") : `<div class="col-span-full surface p-10 text-center text-xs text-slate-500">No hay balances guardados para el filtro seleccionado. Usa <strong>Guardar balance</strong> en Balance Mensual.</div>`; actualizarContadores(); }
-    function pdfBalanceCerrado(mes) { const b = db.balancesCerrados?.[mes]; if (!b) return; const filas = `<thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody><tr><td>Neto Libro Diario</td><td class="num">${fmtL(b.libroNet)}</td></tr><tr><td>Neto Clínica Domicilio</td><td class="num">${fmtL(b.domUtil)}</td></tr><tr><td>Cobros Adelantados</td><td class="num">${fmtL(b.adel)}</td></tr><tr><td>Menos: Pago Planilla</td><td class="num">${fmtL(b.planillaTot)}</td></tr><tr><td>Menos: Gastos Fijos</td><td class="num">${fmtL(b.fijosTot)}</td></tr><tr><td>Menos: Gastos Especiales</td><td class="num">${fmtL(b.espTot)}</td></tr><tr><td>Total Bancos</td><td class="num">${fmtL(b.bancosTot)}</td></tr></tbody>`; imprimirEventoHtml("Balance Mensual Cerrado", [["Periodo", b.mes], ["Cerrado", b.cerradoEn], ["Estado", "Archivado"]], filas, fmtL(b.util)); }
+    function renderTodosBalances() { const all = Object.values(db.balancesCerrados || {}).sort((a, b) => b.mes.localeCompare(a.mes)), years = [...new Set(all.map((x) => x.mes.slice(0, 4)))], prevYear = filtroAnioBal.value; filtroAnioBal.innerHTML = `<option value="">Todos</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join(""); if (years.includes(prevYear)) filtroAnioBal.value = prevYear; const anio = filtroAnioBal.value, mesSel = filtroMesBal.value, list = all.filter((x) => (!anio || x.mes.startsWith(anio + "-")) && (!mesSel || x.mes.slice(5, 7) === mesSel)); todosBalancesGrid.innerHTML = list.length ? list.map((b) => `<article class="esp-card"><div><div class="esp-card-head"><div class="min-w-0"><div class="font-bold text-sm">Balance ${esc(b.mes)}</div><div class="text-[11px] text-slate-300 mt-0.5">Cerrado: ${esc(b.cerradoEn)}</div></div><span class="badge">Cerrado</span></div><div class="p-4 space-y-1.5 text-xs"><div class="flex justify-between"><span>Neto Libro Diario</span><strong class="num">${fmtL(b.libroNet)}</strong></div><div class="flex justify-between text-slate-500"><span>Efectivo / Banco Diario</span><strong class="num">${fmtL(b.efectivoMes || 0)} / ${fmtL(b.bancoMes || 0)}</strong></div><div class="flex justify-between"><span>Neto Domicilio</span><strong class="num text-emerald-700">${fmtL(b.domUtil)}</strong></div><div class="flex justify-between"><span>Adelantados</span><strong class="num">${fmtL(b.adel)}</strong></div><div class="flex justify-between"><span>Planilla</span><strong class="num text-rose-700">−${fmtL(b.planillaTot)}</strong></div><div class="flex justify-between"><span>Gastos Fijos</span><strong class="num text-rose-700">−${fmtL(b.fijosTot)}</strong></div><div class="flex justify-between"><span>Gastos Especiales</span><strong class="num text-amber-700">−${fmtL(b.espTot)}</strong></div><div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-bold"><span>Utilidad Neta</span><span class="num ${b.util >= 0 ? "text-emerald-700" : "text-rose-700"}">${fmtL(b.util)}</span></div><div class="flex justify-between pt-1 text-slate-500"><span>Total Bancos</span><strong class="num text-slate-800">${fmtL(b.bancosTot)}</strong></div></div></div><div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 no-print"><button onclick="pdfBalanceCerrado('${b.mes}')" class="btn btn-dark py-1.5">PDF</button><button onclick="delBalanceCerrado('${b.mes}')" class="btn btn-ghost py-1.5 text-rose-700">Eliminar</button></div></article>`).join("") : `<div class="col-span-full surface p-10 text-center text-xs text-slate-500">No hay balances guardados para el filtro seleccionado. Usa <strong>Guardar balance</strong> en Balance Mensual.</div>`; actualizarContadores(); }
+    function pdfBalanceCerrado(mes) { const b = db.balancesCerrados?.[mes]; if (!b) return; const filas = `<thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody><tr><td>Neto Libro Diario</td><td class="num">${fmtL(b.libroNet)}</td></tr><tr><td>Efectivo Mensual (Diario)</td><td class="num">${fmtL(b.efectivoMes || 0)}</td></tr><tr><td>Banco Mensual (Diario)</td><td class="num">${fmtL(b.bancoMes || 0)}</td></tr><tr><td>Neto Clínica Domicilio</td><td class="num">${fmtL(b.domUtil)}</td></tr><tr><td>Cobros Adelantados</td><td class="num">${fmtL(b.adel)}</td></tr><tr><td>Menos: Pago Planilla</td><td class="num">${fmtL(b.planillaTot)}</td></tr><tr><td>Menos: Gastos Fijos</td><td class="num">${fmtL(b.fijosTot)}</td></tr><tr><td>Menos: Gastos Especiales</td><td class="num">${fmtL(b.espTot)}</td></tr><tr><td>Total Bancos</td><td class="num">${fmtL(b.bancosTot)}</td></tr></tbody>`; imprimirEventoHtml("Balance Mensual Cerrado", [["Periodo", b.mes], ["Cerrado", b.cerradoEn], ["Estado", "Archivado"]], filas, fmtL(b.util)); }
     function delBalanceCerrado(mes) { delete db.balancesCerrados[mes]; saveDB(true, { balanceMes: mes }); renderTodosBalances(); }
 
     Object.assign(window, {
@@ -1044,9 +1067,11 @@
     fechaLibro.value = hoy; periodoDom.value = mesActual; periodoPlanilla.value = mesActual; mesCorte.value = mesActual; mesInv.value = mesActual; mesEsp.value = mesActual; mesBalance.value = mesActual;
     actualizarContadores();
     renderDiario();
-    Promise.all([fetchCatalogoOnce(), fetchDiaOnce(hoy), fetchMesOnce(mesActual)])
-      .then(() => { renderDiario(); setSyncBadge("Firestore · Optimizado", "bg-emerald-50 text-emerald-800 border-emerald-200"); })
-      .catch(() => setSyncBadge("Sin conexión · Local", "bg-rose-50 text-rose-800 border-rose-200"));
+    Promise.all([
+      fetchCatalogoOnce().catch(() => {}),
+      fetchDiaOnce(hoy).catch(() => {}),
+      fetchMesOnce(mesActual).catch(() => {})
+    ]).then(() => { renderDiario(); setSyncBadge("Activo"); });
   </script>
 </body>
 </html>
