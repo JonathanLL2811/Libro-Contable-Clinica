@@ -43,8 +43,9 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <span id="usuarioBadge" class="hidden md:inline-flex items-center text-xs text-slate-600 px-2"></span>
         <span id="syncBadge" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">Activo</span>
-        <button type="button" onclick="syncDesdeNube()" class="btn btn-ghost py-1 text-xs" title="Traer cambios recientes del día y mes">Sincronizar</button>
+        <button type="button" onclick="cerrarSesion()" class="btn btn-ghost py-1 text-xs">Salir</button>
       </div>
     </header>
 
@@ -285,8 +286,8 @@
           <div class="border border-slate-200 rounded-xl bg-white p-4 space-y-2.5 text-sm">
             <div class="text-xs font-bold uppercase text-slate-700 pb-2 border-b border-slate-100">Estado de Resultados</div>
             <div class="flex justify-between"><span>Neto Libro Diario</span><span id="balLibroNet" class="font-semibold num">L 0.00</span></div>
-            <div class="flex justify-between text-xs text-slate-600 pl-3"><span>Efectivo Mensual (Libro Diario)</span><span id="balEfectivoMes" class="font-semibold text-emerald-700 num">L 0.00</span></div>
-            <div class="flex justify-between text-xs text-slate-600 pl-3"><span>Banco Mensual (POS + Transf. Diario)</span><span id="balBancoMes" class="font-semibold text-sky-700 num">L 0.00</span></div>
+            <div class="flex justify-between text-xs text-slate-600 pl-3"><span>Flujo Efectivo del Mes (Diario)</span><span id="balEfectivoMes" class="font-semibold text-emerald-700 num">L 0.00</span></div>
+            <div class="flex justify-between text-xs text-slate-600 pl-3"><span>Flujo Banco del Mes (POS + Transf.)</span><span id="balBancoMes" class="font-semibold text-sky-700 num">L 0.00</span></div>
             <div class="flex justify-between"><span>Neto Clínica Domicilio</span><span id="balDomUtil" class="font-semibold text-emerald-700 num">L 0.00</span></div>
             <div class="flex justify-between items-center">
               <span>Cobros Adelantados</span>
@@ -307,7 +308,7 @@
           <div class="border border-slate-200 rounded-xl bg-white p-4 space-y-3 text-sm">
             <div class="text-xs font-bold uppercase text-slate-700 pb-2 border-b border-slate-100">Saldos en Bancos y Caja</div>
             <div id="bancosGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-            <div class="flex justify-between pt-2 border-t border-slate-100 text-xs text-slate-600"><span>Efectivo Diario (Mes)</span><span id="balEfectivoRef" class="font-semibold text-emerald-700 num">L 0.00</span></div>
+            <div class="flex justify-between pt-2 border-t border-slate-100 text-xs text-slate-600"><span>Flujo Efectivo Mes (Referencia)</span><span id="balEfectivoRef" class="font-semibold text-emerald-700 num">L 0.00</span></div>
             <div class="flex justify-between pt-3 border-t-2 border-slate-900 text-base font-bold"><span>Total Bancos</span><span id="balBancosTot" class="num">L 0.00</span></div>
             <div class="flex justify-between text-xs font-semibold text-slate-700"><span>Total Efectivo + Bancos (Ref.)</span><span id="balLiquidezRef" class="num">L 0.00</span></div>
           </div>
@@ -467,7 +468,7 @@
     const firestoreDb = getFirestore(app);
     const ROOT_COL = "clinica_contabilidad";
 
-   const STORAGE_KEY = "clinica_contable_planilla_v11";
+    const STORAGE_KEY = "clinica_contable_planilla_v11";
     const BANCOS = ["Banco Atlántida", "Banco Banrural", "Banco Ficohsa", "Banco BAC"];
     const hoy = new Date().toISOString().slice(0, 10);
     const META = {
@@ -709,27 +710,6 @@
         }
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-    }
-
-    async function syncDesdeNube() {
-      isSyncing = true;
-      try {
-        setSyncBadge("Actualizando…");
-        const activo = document.querySelector(".nav-item.active")?.dataset.nav || "diario";
-        const f = fechaLibro.value || hoy;
-        const m = f.slice(0, 7);
-        await Promise.all([
-          fetchCatalogoOnce(true).catch(() => {}),
-          fetchDiaOnce(f, true).catch(() => {}),
-          fetchMesOnce(m, true).catch(() => {})
-        ]);
-        if (activo === "balances") await fetchBalancesOnce(true).catch(() => {});
-        actualizarContadores();
-        setPanel(activo);
-        setSyncBadge("Activo");
-      } finally {
-        isSyncing = false;
-      }
     }
 
     async function onFechaDiarioChange() {
@@ -1048,11 +1028,11 @@
     }
     function guardarBalanceCerrado() { const mes = mesBalance.value || hoy.slice(0, 7), snap = computeBalanceSnapshot(mes); db.balancesCerrados[mes] = { ...snap, cerradoEn: new Date().toLocaleString("es-HN") }; saveDB(true, { balanceMes: mes }); renderBalance(); }
     function renderTodosBalances() { const all = Object.values(db.balancesCerrados || {}).sort((a, b) => b.mes.localeCompare(a.mes)), years = [...new Set(all.map((x) => x.mes.slice(0, 4)))], prevYear = filtroAnioBal.value; filtroAnioBal.innerHTML = `<option value="">Todos</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join(""); if (years.includes(prevYear)) filtroAnioBal.value = prevYear; const anio = filtroAnioBal.value, mesSel = filtroMesBal.value, list = all.filter((x) => (!anio || x.mes.startsWith(anio + "-")) && (!mesSel || x.mes.slice(5, 7) === mesSel)); todosBalancesGrid.innerHTML = list.length ? list.map((b) => `<article class="esp-card"><div><div class="esp-card-head"><div class="min-w-0"><div class="font-bold text-sm">Balance ${esc(b.mes)}</div><div class="text-[11px] text-slate-300 mt-0.5">Cerrado: ${esc(b.cerradoEn)}</div></div><span class="badge">Cerrado</span></div><div class="p-4 space-y-1.5 text-xs"><div class="flex justify-between"><span>Neto Libro Diario</span><strong class="num">${fmtL(b.libroNet)}</strong></div><div class="flex justify-between text-slate-500"><span>Efectivo / Banco Diario</span><strong class="num">${fmtL(b.efectivoMes || 0)} / ${fmtL(b.bancoMes || 0)}</strong></div><div class="flex justify-between"><span>Neto Domicilio</span><strong class="num text-emerald-700">${fmtL(b.domUtil)}</strong></div><div class="flex justify-between"><span>Adelantados</span><strong class="num">${fmtL(b.adel)}</strong></div><div class="flex justify-between"><span>Planilla</span><strong class="num text-rose-700">−${fmtL(b.planillaTot)}</strong></div><div class="flex justify-between"><span>Gastos Fijos</span><strong class="num text-rose-700">−${fmtL(b.fijosTot)}</strong></div><div class="flex justify-between"><span>Gastos Especiales</span><strong class="num text-amber-700">−${fmtL(b.espTot)}</strong></div><div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-bold"><span>Utilidad Neta</span><span class="num ${b.util >= 0 ? "text-emerald-700" : "text-rose-700"}">${fmtL(b.util)}</span></div><div class="flex justify-between pt-1 text-slate-500"><span>Total Bancos</span><strong class="num text-slate-800">${fmtL(b.bancosTot)}</strong></div></div></div><div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 no-print"><button onclick="pdfBalanceCerrado('${b.mes}')" class="btn btn-dark py-1.5">PDF</button><button onclick="delBalanceCerrado('${b.mes}')" class="btn btn-ghost py-1.5 text-rose-700">Eliminar</button></div></article>`).join("") : `<div class="col-span-full surface p-10 text-center text-xs text-slate-500">No hay balances guardados para el filtro seleccionado. Usa <strong>Guardar balance</strong> en Balance Mensual.</div>`; actualizarContadores(); }
-    function pdfBalanceCerrado(mes) { const b = db.balancesCerrados?.[mes]; if (!b) return; const filas = `<thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody><tr><td>Neto Libro Diario</td><td class="num">${fmtL(b.libroNet)}</td></tr><tr><td>Efectivo Mensual (Diario)</td><td class="num">${fmtL(b.efectivoMes || 0)}</td></tr><tr><td>Banco Mensual (Diario)</td><td class="num">${fmtL(b.bancoMes || 0)}</td></tr><tr><td>Neto Clínica Domicilio</td><td class="num">${fmtL(b.domUtil)}</td></tr><tr><td>Cobros Adelantados</td><td class="num">${fmtL(b.adel)}</td></tr><tr><td>Menos: Pago Planilla</td><td class="num">${fmtL(b.planillaTot)}</td></tr><tr><td>Menos: Gastos Fijos</td><td class="num">${fmtL(b.fijosTot)}</td></tr><tr><td>Menos: Gastos Especiales</td><td class="num">${fmtL(b.espTot)}</td></tr><tr><td>Total Bancos</td><td class="num">${fmtL(b.bancosTot)}</td></tr></tbody>`; imprimirEventoHtml("Balance Mensual Cerrado", [["Periodo", b.mes], ["Cerrado", b.cerradoEn], ["Estado", "Archivado"]], filas, fmtL(b.util)); }
+    function pdfBalanceCerrado(mes) { const b = db.balancesCerrados?.[mes]; if (!b) return; const filas = `<thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody><tr><td>Neto Libro Diario</td><td class="num">${fmtL(b.libroNet)}</td></tr><tr><td>Flujo Efectivo Mes (Diario)</td><td class="num">${fmtL(b.efectivoMes || 0)}</td></tr><tr><td>Flujo Banco Mes (Diario)</td><td class="num">${fmtL(b.bancoMes || 0)}</td></tr><tr><td>Neto Clínica Domicilio</td><td class="num">${fmtL(b.domUtil)}</td></tr><tr><td>Cobros Adelantados</td><td class="num">${fmtL(b.adel)}</td></tr><tr><td>Menos: Pago Planilla</td><td class="num">${fmtL(b.planillaTot)}</td></tr><tr><td>Menos: Gastos Fijos</td><td class="num">${fmtL(b.fijosTot)}</td></tr><tr><td>Menos: Gastos Especiales</td><td class="num">${fmtL(b.espTot)}</td></tr><tr><td>Total Bancos</td><td class="num">${fmtL(b.bancosTot)}</td></tr></tbody>`; imprimirEventoHtml("Balance Mensual Cerrado", [["Periodo", b.mes], ["Cerrado", b.cerradoEn], ["Estado", "Archivado"]], filas, fmtL(b.util)); }
     function delBalanceCerrado(mes) { delete db.balancesCerrados[mes]; saveDB(true, { balanceMes: mes }); renderTodosBalances(); }
 
     Object.assign(window, {
-      toggleSidebar, setPanel, irAGastosEspecialesDesdeBalance, imprimirApartado, syncDesdeNube, onFechaDiarioChange, onMesChange,
+      toggleSidebar, setPanel, irAGastosEspecialesDesdeBalance, imprimirApartado, onFechaDiarioChange, onMesChange,
       addDiarioRow, renderDiario, updDia, delDia, cerrarDia, reabrirDia,
       addDomRow, renderDomicilio, updDom, delDom, cerrarDomicilioMes,
       addEmpleadoRow, delEmpleadoRow, onValorDiaChange, updEmpCampo, toggleDiaEmp, renderPlanilla, guardarPlanillaQuincena,
@@ -1062,6 +1042,28 @@
       addFijoRow, updFijo, delFijo, onBalanceMetaChange, renderBalance, guardarBalanceCerrado,
       renderTodosBalances, pdfBalanceCerrado, delBalanceCerrado
     });
+
+    // --- SESIÓN Y PERMISOS ---
+    const authRaw = localStorage.getItem("genesisAuthUser");
+    if (!authRaw) {
+      window.location.replace("index.html");
+    }
+    const authUser = JSON.parse(authRaw || "{}");
+    const isAdmin = authUser.role === "admin";
+    if (usuarioBadge && authUser.user) {
+      usuarioBadge.textContent = authUser.user;
+    }
+    if (!isAdmin) {
+      document.querySelectorAll(".nav-item").forEach((btn) => {
+        if (btn.dataset.nav !== "diario") btn.classList.add("hidden");
+      });
+      const _setPanel = setPanel;
+      window.setPanel = (name) => _setPanel("diario");
+    }
+    window.cerrarSesion = () => {
+      localStorage.removeItem("genesisAuthUser");
+      window.location.replace("index.html");
+    };
 
     const mesActual = hoy.slice(0, 7);
     fechaLibro.value = hoy; periodoDom.value = mesActual; periodoPlanilla.value = mesActual; mesCorte.value = mesActual; mesInv.value = mesActual; mesEsp.value = mesActual; mesBalance.value = mesActual;
