@@ -128,7 +128,7 @@
               <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
                 <div class="text-xs font-bold uppercase text-emerald-900">Saldo en caja</div>
                 <div id="saldoCajaTurno" class="text-xl font-bold text-emerald-800 num mt-0.5">L 0.00</div>
-                <div id="saldoCajaDetalle" class="text-[11px] text-emerald-900/75 mt-0.5">Caja inicial + Efectivo − Depósito</div>
+                <div id="saldoCajaDetalle" class="text-[11px] text-emerald-900/75 mt-0.5">Apertura + Efectivo − Depósito</div>
               </div>
             </div>
 
@@ -545,6 +545,13 @@
     const fmtL = (n) => fmtCents(toCents(n));
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
+    function fechaAnterior(isoDate) {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      dt.setUTCDate(dt.getUTCDate() - 1);
+      return dt.toISOString().slice(0, 10);
+    }
+
     function nuevaFacturaInv() {
       return { id: crypto.randomUUID(), proveedor: "", rtn: "", direccion: "", numero: "", fecha: hoy, cai: "", limite: "", condicion: "Contado", comprador: "Clínica", rtnComp: "", descuento: "", aplicaIsv: false, notas: "", cerrada: false, items: [{ id: crypto.randomUUID(), cant: "1", detalle: "", precio: "" }] };
     }
@@ -824,8 +831,12 @@
 
     async function onFechaDiarioChange() {
       const f = fechaLibro.value || hoy;
+      const prev = fechaAnterior(f);
       renderDiario();
-      await fetchDiaOnce(f).catch(() => {});
+      await Promise.all([
+        fetchDiaOnce(f).catch(() => {}),
+        db.diario[prev] ? Promise.resolve() : fetchDiaOnce(prev).catch(() => {})
+      ]);
       renderDiario();
     }
 
@@ -883,7 +894,7 @@
         .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
         .m-box{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#f8fafc}.m-box span{display:block;font-size:10px;text-transform:uppercase;color:#64748b}.m-box strong{font-size:12px}
         table{width:100%;border-collapse:collapse;margin-top:8px}th{background:#0f172a;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;padding:9px 10px;text-align:left}
-        td{border-bottom:1px solid #e2e8f0;padding:9px 10px;font-size:12.5px}.num{text-right;font-variant-numeric:tabular-nums}
+        td{border-bottom:1px solid #e2e8f0;padding:9px 10px;font-size:12.5px}.num{text-align:right;font-variant-numeric:tabular-nums}
         .foot-tot{margin-top:16px;display:flex;justify-content:flex-end}.foot-box{border:2px solid #0f172a;border-radius:10px;padding:10px 16px;min-width:240px;display:flex;justify-content:space-between;font-weight:700}
       </style></head><body>
         <div class="doc-head"><div><div class="doc-sub">Sistema Contable · Clínica</div><h1>${esc(titulo)}</h1></div><div style="font-size:12px;color:#475569">${new Date().toLocaleDateString("es-HN")}</div></div>
@@ -894,7 +905,7 @@
       w.document.close();
     }
 
-    // --- DIARIO (TURNOS A/B, ARRASTRE DÍA A DÍA, DEPÓSITO + DESHACER ESTRICTO) ---
+    // --- DIARIO (TURNOS A/B, APERTURA DE CAJA EN 1RA FILA, DEPÓSITO + CORREGIR ESTRICTO) ---
     function getDiaObj(fecha = fechaLibro.value || hoy) {
       db.diario[fecha] = normalizeDia(db.diario[fecha]);
       return db.diario[fecha];
@@ -908,10 +919,10 @@
         .sort((a, b) => b.localeCompare(a));
       for (const fPrev of fechasPrevias) {
         const dPrev = normalizeDia(db.diario[fPrev]);
-        if (dPrev.turnos.B.cerrado) {
+        if (dPrev.turnos.B.cerrado || String(dPrev.turnos.B.dejarEnCaja ?? "").trim() !== "") {
           return { montoC: toCents(dPrev.turnos.B.dejarEnCaja), origen: `${fPrev} · Turno B` };
         }
-        if (dPrev.turnos.A.cerrado) {
+        if (dPrev.turnos.A.cerrado || String(dPrev.turnos.A.dejarEnCaja ?? "").trim() !== "") {
           return { montoC: toCents(dPrev.turnos.A.dejarEnCaja), origen: `${fPrev} · Turno A` };
         }
       }
@@ -921,11 +932,10 @@
     function getCajaInicialTurno(turno, fecha) {
       const d = getDiaObj(fecha);
       if (turno === "B") {
-        if (d.turnos.A.cerrado) {
+        if (d.turnos.A.cerrado || String(d.turnos.A.dejarEnCaja ?? "").trim() !== "") {
           return { montoC: toCents(d.turnos.A.dejarEnCaja), origen: `${fecha} · Turno A` };
         }
-        const prev = getCajaArrastreDiaAnterior(fecha);
-        return prev;
+        return getCajaArrastreDiaAnterior(fecha);
       }
       return getCajaArrastreDiaAnterior(fecha);
     }
@@ -961,7 +971,7 @@
       const d = getDiaObj(fecha);
       const iniA = getCajaInicialTurno("A", fecha).montoC;
       const mA = calcTurnoMetrics(d.turnos.A, iniA);
-      const iniB = d.turnos.A.cerrado ? toCents(d.turnos.A.dejarEnCaja) : iniA;
+      const iniB = getCajaInicialTurno("B", fecha).montoC;
       const mB = calcTurnoMetrics(d.turnos.B, iniB);
       return {
         mA, mB, cajaInicialA: iniA, cajaInicialB: iniB,
@@ -1000,11 +1010,21 @@
 
       const ini = getCajaInicialTurno(turno, f);
       arrastreCajaInfo.textContent = ini.origen
-        ? `Caja inicial (${ini.origen}): ${fmtCents(ini.montoC)}`
-        : `Caja inicial: ${fmtCents(0)}`;
+        ? `Apertura de caja (${ini.origen}): ${fmtCents(ini.montoC)}`
+        : `Apertura de caja: ${fmtCents(0)}`;
 
       let saldoC = ini.montoC;
-      diarioBody.innerHTML = t.filas.map((r) => {
+      const filaAperturaHtml = `<tr class="bg-emerald-50/50 border-b border-emerald-200/80">
+        <td class="px-2 py-2 text-center text-[11px] font-bold text-emerald-800">INI</td>
+        <td class="px-3 py-2 text-xs font-bold text-emerald-950">Apertura de caja${ini.origen ? ` <span class="font-normal text-slate-500">(${esc(ini.origen)})</span>` : ""}</td>
+        <td class="px-2 py-2 text-xs text-slate-600">Efectivo</td>
+        <td class="px-3 py-2 num text-xs font-bold text-emerald-700">${fmtCents(ini.montoC)}</td>
+        <td class="px-3 py-2 num text-xs text-slate-400">—</td>
+        <td class="px-3 py-2 num text-xs font-bold text-emerald-900">${fmtCents(saldoC)}</td>
+        <td class="px-2 py-2 text-center text-slate-300 no-print">—</td>
+      </tr>`;
+
+      diarioBody.innerHTML = filaAperturaHtml + t.filas.map((r) => {
         const medio = r.medio || "efectivo";
         saldoC += toCents(r.ing) - toCents(r.gas);
         return `<tr data-row-id="${r.id}">
@@ -1147,7 +1167,7 @@
       saldoBancosTurno.textContent = fmtCents(bancosTurnoC);
       saldoBancosDetalle.textContent = `POS (${fmtCents(m.posC)}) + Transf. (${fmtCents(m.trC)}) + Dep. (${fmtCents(m.depC + depDraftC)})`;
       saldoCajaTurno.textContent = fmtCents(cajaTurnoC);
-      saldoCajaDetalle.textContent = `Caja ini. (${fmtCents(cajaIniC)}) + Efectivo (${fmtCents(m.efC)}) − Dep. (${fmtCents(m.depC + depDraftC)})`;
+      saldoCajaDetalle.textContent = `Apertura (${fmtCents(cajaIniC)}) + Efectivo (${fmtCents(m.efC)}) − Dep. (${fmtCents(m.depC + depDraftC)})`;
 
       const con = getDiaConsolidado(f);
       const estadoA = d.turnos.A.cerrado ? "A: Cerrado" : "A: Abierto";
@@ -1484,6 +1504,7 @@
     Promise.all([
       fetchCatalogoOnce().catch(() => {}),
       fetchDiaOnce(hoy).catch(() => {}),
+      fetchDiaOnce(fechaAnterior(hoy)).catch(() => {}),
       fetchMesOnce(mesActual).catch(() => {})
     ]).then(() => { renderDiario(); setSyncBadge("Activo"); });
   </script>
