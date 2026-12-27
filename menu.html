@@ -128,7 +128,7 @@
               <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
                 <div class="text-xs font-bold uppercase text-emerald-900">Saldo en caja</div>
                 <div id="saldoCajaTurno" class="text-xl font-bold text-emerald-800 num mt-0.5">L 0.00</div>
-                <div id="saldoCajaDetalle" class="text-[11px] text-emerald-900/75 mt-0.5">Efectivo + Caja inicial − Depósito</div>
+                <div id="saldoCajaDetalle" class="text-[11px] text-emerald-900/75 mt-0.5">Caja inicial + Efectivo − Depósito</div>
               </div>
             </div>
 
@@ -257,7 +257,7 @@
             <button onclick="imprimirAmbosReportes()" class="btn btn-dark">Imprimir Ambos</button>
           </div>
         </div>
-        <div id="wrapCorteDiario" class="overflow-x-auto"><table class="w-full border-collapse ledger-table"><thead><tr><th class="py-2.5 px-3 text-left">Fecha</th><th class="py-2.5 px-3 text-left">Estado</th><th class="py-2.5 px-3 num">Ingresos</th><th class="py-2.5 px-3 num">Egresos</th><th class="py-2.5 px-3 num">Neto</th><th class="py-2.5 px-3 num">Contado</th><th class="py-2.5 px-3 num">Diferencia</th><th class="py-2.5 px-3 text-center no-print">PDF</th></tr></thead><tbody id="cortesDiarioBody"></tbody></table></div>
+        <div id="wrapCorteDiario" class="overflow-x-auto"><table class="w-full border-collapse ledger-table"><thead><tr><th class="py-2.5 px-3 text-left">Fecha</th><th class="py-2.5 px-3 text-left">Estado</th><th class="py-2.5 px-3 num">Ingresos</th><th class="py-2.5 px-3 num">Egresos</th><th class="py-2.5 px-3 num">Neto</th><th class="py-2.5 px-3 num">Contado</th><th class="py-2.5 px-3 num">Diferencia</th><th class="py-2.5 px-3 text-center no-print">Acciones</th></tr></thead><tbody id="cortesDiarioBody"></tbody></table></div>
         <div id="wrapCorteDom" class="hidden overflow-x-auto"><table class="w-full border-collapse ledger-table"><thead><tr><th class="py-2.5 px-3 text-left">Corte</th><th class="py-2.5 px-3 text-left">Registrado</th><th class="py-2.5 px-3 num">Cobrado</th><th class="py-2.5 px-3 num">Enfermería</th><th class="py-2.5 px-3 num">Seguridad</th><th class="py-2.5 px-3 num">Neto Clínica</th><th class="py-2.5 px-3 text-center no-print">PDF</th></tr></thead><tbody id="cortesDomBody"></tbody></table></div>
         <div class="p-5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="kpi"><div id="lblCorte1" class="kpi-lbl">Ingresos</div><div id="corteVal1" class="kpi-val text-emerald-700">L 0.00</div></div>
@@ -883,7 +883,7 @@
         .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
         .m-box{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#f8fafc}.m-box span{display:block;font-size:10px;text-transform:uppercase;color:#64748b}.m-box strong{font-size:12px}
         table{width:100%;border-collapse:collapse;margin-top:8px}th{background:#0f172a;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;padding:9px 10px;text-align:left}
-        td{border-bottom:1px solid #e2e8f0;padding:9px 10px;font-size:12.5px}.num{text-align:right;font-variant-numeric:tabular-nums}
+        td{border-bottom:1px solid #e2e8f0;padding:9px 10px;font-size:12.5px}.num{text-right;font-variant-numeric:tabular-nums}
         .foot-tot{margin-top:16px;display:flex;justify-content:flex-end}.foot-box{border:2px solid #0f172a;border-radius:10px;padding:10px 16px;min-width:240px;display:flex;justify-content:space-between;font-weight:700}
       </style></head><body>
         <div class="doc-head"><div><div class="doc-sub">Sistema Contable · Clínica</div><h1>${esc(titulo)}</h1></div><div style="font-size:12px;color:#475569">${new Date().toLocaleDateString("es-HN")}</div></div>
@@ -894,13 +894,41 @@
       w.document.close();
     }
 
-    // --- DIARIO (TURNOS A/B, CENTAVOS EXACTOS, DEPÓSITO + DESHACER ESTRICTO) ---
+    // --- DIARIO (TURNOS A/B, ARRASTRE DÍA A DÍA, DEPÓSITO + DESHACER ESTRICTO) ---
     function getDiaObj(fecha = fechaLibro.value || hoy) {
       db.diario[fecha] = normalizeDia(db.diario[fecha]);
       return db.diario[fecha];
     }
     const getTurnoActivo = () => (getDiaObj().turnoActivo === "B" ? "B" : "A");
     const getTurnoData = (turno = getTurnoActivo(), fecha = fechaLibro.value || hoy) => getDiaObj(fecha).turnos[turno];
+
+    function getCajaArrastreDiaAnterior(fecha) {
+      const fechasPrevias = Object.keys(db.diario || {})
+        .filter((f) => f < fecha)
+        .sort((a, b) => b.localeCompare(a));
+      for (const fPrev of fechasPrevias) {
+        const dPrev = normalizeDia(db.diario[fPrev]);
+        if (dPrev.turnos.B.cerrado) {
+          return { montoC: toCents(dPrev.turnos.B.dejarEnCaja), origen: `${fPrev} · Turno B` };
+        }
+        if (dPrev.turnos.A.cerrado) {
+          return { montoC: toCents(dPrev.turnos.A.dejarEnCaja), origen: `${fPrev} · Turno A` };
+        }
+      }
+      return { montoC: 0, origen: null };
+    }
+
+    function getCajaInicialTurno(turno, fecha) {
+      const d = getDiaObj(fecha);
+      if (turno === "B") {
+        if (d.turnos.A.cerrado) {
+          return { montoC: toCents(d.turnos.A.dejarEnCaja), origen: `${fecha} · Turno A` };
+        }
+        const prev = getCajaArrastreDiaAnterior(fecha);
+        return prev;
+      }
+      return getCajaArrastreDiaAnterior(fecha);
+    }
 
     function setTurno(turno) {
       const f = fechaLibro.value || hoy;
@@ -931,11 +959,12 @@
 
     function getDiaConsolidado(fecha = fechaLibro.value || hoy) {
       const d = getDiaObj(fecha);
-      const mA = calcTurnoMetrics(d.turnos.A, 0);
-      const cajaInicialB = d.turnos.A.cerrado ? toCents(d.turnos.A.dejarEnCaja) : 0;
-      const mB = calcTurnoMetrics(d.turnos.B, cajaInicialB);
+      const iniA = getCajaInicialTurno("A", fecha).montoC;
+      const mA = calcTurnoMetrics(d.turnos.A, iniA);
+      const iniB = d.turnos.A.cerrado ? toCents(d.turnos.A.dejarEnCaja) : iniA;
+      const mB = calcTurnoMetrics(d.turnos.B, iniB);
       return {
-        mA, mB, cajaInicialB,
+        mA, mB, cajaInicialA: iniA, cajaInicialB: iniB,
         ingC: mA.ingC + mB.ingC,
         gasC: mA.gasC + mB.gasC,
         netC: mA.netC + mB.netC,
@@ -969,12 +998,12 @@
       btnTurnoA.className = turno === "A" ? "px-3 py-1.5 text-xs font-bold bg-slate-900 text-white" : "px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100";
       btnTurnoB.className = turno === "B" ? "px-3 py-1.5 text-xs font-bold bg-slate-900 text-white" : "px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100";
 
-      const cajaA = d.turnos.A.cerrado ? toCents(d.turnos.A.dejarEnCaja) : 0;
-      arrastreCajaInfo.textContent = turno === "B"
-        ? `Caja inicial de Turno A: ${fmtCents(cajaA)}`
-        : `Turno A · Deja en caja: ${fmtCents(toCents(t.dejarEnCaja))}`;
+      const ini = getCajaInicialTurno(turno, f);
+      arrastreCajaInfo.textContent = ini.origen
+        ? `Caja inicial (${ini.origen}): ${fmtCents(ini.montoC)}`
+        : `Caja inicial: ${fmtCents(0)}`;
 
-      let saldoC = turno === "B" ? cajaA : 0;
+      let saldoC = ini.montoC;
       diarioBody.innerHTML = t.filas.map((r) => {
         const medio = r.medio || "efectivo";
         saldoC += toCents(r.ing) - toCents(r.gas);
@@ -1028,8 +1057,7 @@
       row[k] = v;
       saveDB(false, { dia: f });
       if (rec) {
-        const d = getDiaObj(f);
-        let s = turno === "B" && d.turnos.A.cerrado ? toCents(d.turnos.A.dejarEnCaja) : 0;
+        let s = getCajaInicialTurno(turno, f).montoC;
         t.filas.forEach((x) => {
           s += toCents(x.ing) - toCents(x.gas);
           const el = document.querySelector(`[data-row-id="${x.id}"] .saldo-cell`);
@@ -1103,7 +1131,7 @@
       const d = getDiaObj(f);
       const turno = getTurnoActivo();
       const t = getTurnoData(turno, f);
-      const cajaIniC = turno === "B" && d.turnos.A.cerrado ? toCents(d.turnos.A.dejarEnCaja) : 0;
+      const cajaIniC = getCajaInicialTurno(turno, f).montoC;
       const m = calcTurnoMetrics(t, cajaIniC);
 
       sumIng.textContent = fmtCents(m.ingC);
@@ -1178,16 +1206,33 @@
       renderDiario();
     }
 
-    function reabrirTurno() {
+    function reabrirTurno(fechaOverride = null, turnoOverride = null) {
       if (!isAdmin) return;
-      const f = fechaLibro.value || hoy;
-      const turno = getTurnoActivo();
+      const f = fechaOverride || fechaLibro.value || hoy;
+      const d = getDiaObj(f);
+      const turno = turnoOverride || d.turnoActivo || "A";
       const t = getTurnoData(turno, f);
       t.cerrado = 0;
       t.reaperturas = [...(t.reaperturas || []), { at: new Date().toLocaleString("es-HN"), usuario: authUser?.user || "local" }];
       syncCierreDiaConsolidado(f);
       saveDB(true, { dia: f });
-      renderDiario();
+      if (f === (fechaLibro.value || hoy)) renderDiario();
+    }
+
+    function reabrirDesdeReportes(fecha) {
+      if (!isAdmin) return;
+      const d = getDiaObj(fecha);
+      const turnoObjetivo = d.turnos.B.cerrado ? "B" : "A";
+      d.turnoActivo = turnoObjetivo;
+      d.turnos[turnoObjetivo].cerrado = 0;
+      d.turnos[turnoObjetivo].reaperturas = [
+        ...(d.turnos[turnoObjetivo].reaperturas || []),
+        { at: new Date().toLocaleString("es-HN"), usuario: authUser?.user || "local", origen: "reportes" }
+      ];
+      syncCierreDiaConsolidado(fecha);
+      saveDB(true, { dia: fecha });
+      fechaLibro.value = fecha;
+      setPanel("diario");
     }
 
     function calcDiarioMesMedios(mes) {
@@ -1328,7 +1373,7 @@
       wrapCorteDiario.classList.toggle("hidden", tipo !== "diario"); wrapCorteDom.classList.toggle("hidden", tipo === "diario");
       if (tipo === "diario") {
         const list = filtrarCierresDiarios(mes, r);
-        cortesDiarioBody.innerHTML = list.length ? list.map((c) => `<tr><td class="px-3 py-2 text-xs font-semibold">${esc(c.fecha)}</td><td class="px-3 py-2 text-xs"><span class="badge">Cerrado</span></td><td class="px-3 py-2 num text-xs text-emerald-700">${fmtL(c.ing)}</td><td class="px-3 py-2 num text-xs text-rose-700">${fmtL(c.gas)}</td><td class="px-3 py-2 num text-xs font-semibold">${fmtL(c.net)}</td><td class="px-3 py-2 num text-xs">${fmtL(c.contado)}</td><td class="px-3 py-2 num text-xs">${fmtL(c.dif)}</td><td class="px-3 py-2 text-center no-print"><button onclick="pdfCorteDiario('${c.fecha}')" class="btn btn-ghost py-1">PDF</button></td></tr>`).join("") : `<tr><td colspan="8" class="p-6 text-center text-xs text-slate-500">Sin cierres.</td></tr>`;
+        cortesDiarioBody.innerHTML = list.length ? list.map((c) => `<tr><td class="px-3 py-2 text-xs font-semibold">${esc(c.fecha)}</td><td class="px-3 py-2 text-xs"><span class="badge">Cerrado</span></td><td class="px-3 py-2 num text-xs text-emerald-700">${fmtL(c.ing)}</td><td class="px-3 py-2 num text-xs text-rose-700">${fmtL(c.gas)}</td><td class="px-3 py-2 num text-xs font-semibold">${fmtL(c.net)}</td><td class="px-3 py-2 num text-xs">${fmtL(c.contado)}</td><td class="px-3 py-2 num text-xs">${fmtL(c.dif)}</td><td class="px-3 py-2 text-center no-print whitespace-nowrap space-x-1"><button onclick="pdfCorteDiario('${c.fecha}')" class="btn btn-ghost py-1">PDF</button>${isAdmin ? `<button onclick="reabrirDesdeReportes('${c.fecha}')" class="btn btn-dark py-1">Reabrir / Modificar</button>` : ""}</td></tr>`).join("") : `<tr><td colspan="8" class="p-6 text-center text-xs text-slate-500">Sin cierres.</td></tr>`;
         corteVal1.textContent = fmtL(list.reduce((s, c) => s + numVal(c.ing), 0)); corteVal2.textContent = fmtL(list.reduce((s, c) => s + numVal(c.gas), 0)); corteVal3.textContent = fmtL(list.reduce((s, c) => s + numVal(c.net), 0)); corteVal4.textContent = fmtL(list.reduce((s, c) => s + numVal(c.dif), 0));
       } else {
         const list = filtrarCortesDom(mes, r);
@@ -1400,7 +1445,7 @@
     Object.assign(window, {
       toggleSidebar, setPanel, irAGastosEspecialesDesdeBalance, imprimirApartado, onFechaDiarioChange, onMesChange,
       setTurno, onCajaDepositoChange, registrarDepositoTurno, corregirUltimoDeposito,
-      addDiarioRow, renderDiario, updDia, delDia, cerrarTurnoActual, reabrirTurno,
+      addDiarioRow, renderDiario, updDia, delDia, cerrarTurnoActual, reabrirTurno, reabrirDesdeReportes,
       addDomRow, renderDomicilio, updDom, delDom, cerrarDomicilioMes,
       addEmpleadoRow, delEmpleadoRow, onValorDiaChange, updEmpCampo, toggleDiaEmp, renderPlanilla, guardarPlanillaQuincena,
       abrirModalFactura, cerrarModalFactura, toggleCerrarModalFactura, addModalItem, delModalItem, updModalItem, recalcModalFactura, guardarModalFactura, delFacturaInv, abrirPdfFactura,
