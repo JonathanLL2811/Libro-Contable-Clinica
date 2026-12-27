@@ -142,7 +142,8 @@
                   <label for="inpDepositoMonto" class="kpi-lbl block mb-1">Depositar</label>
                   <input id="inpDepositoMonto" type="text" inputmode="decimal" oninput="onCajaDepositoChange()" placeholder="0.00" class="ctrl w-32 num" />
                 </div>
-                <button type="button" onclick="registrarDepositoTurno()" class="btn btn-ghost">Depositar</button>
+                <button type="button" id="btnDepositarTurno" onclick="registrarDepositoTurno()" class="btn btn-ghost">Depositar</button>
+                <button type="button" id="btnCorregirDeposito" onclick="corregirUltimoDeposito()" class="btn btn-ghost text-rose-700 border-rose-200 hover:bg-rose-50">Corregir</button>
                 <span id="estadoDepositoTurno" class="text-xs text-slate-500 pb-1.5"></span>
               </div>
               <div class="flex items-center gap-2">
@@ -555,6 +556,7 @@
         dejarEnCaja: "",
         depositoMonto: 0,
         depositadoEn: null,
+        historialDepositos: [],
         filas: [{ id: crypto.randomUUID(), ok: false, concepto: "", medio: "efectivo", ing: "", gas: "" }]
       };
     }
@@ -581,6 +583,7 @@
             dejarEnCaja: "",
             depositoMonto: 0,
             depositadoEn: null,
+            historialDepositos: [],
             filas: Array.isArray(dia.filas) && dia.filas.length ? dia.filas : emptyTurno().filas
           },
           B: emptyTurno()
@@ -592,6 +595,7 @@
           ...emptyTurno(),
           ...cur,
           depositoMonto: numVal(cur.depositoMonto),
+          historialDepositos: Array.isArray(cur.historialDepositos) ? cur.historialDepositos : [],
           filas: Array.isArray(cur.filas) && cur.filas.length ? cur.filas : emptyTurno().filas
         };
       });
@@ -890,7 +894,7 @@
       w.document.close();
     }
 
-    // --- DIARIO (TURNOS A/B, CENTAVOS EXACTOS, DEPÓSITO Y CAJA) ---
+    // --- DIARIO (TURNOS A/B, CENTAVOS EXACTOS, DEPÓSITO + DESHACER ESTRICTO) ---
     function getDiaObj(fecha = fechaLibro.value || hoy) {
       db.diario[fecha] = normalizeDia(db.diario[fecha]);
       return db.diario[fecha];
@@ -992,11 +996,23 @@
       }).join("");
 
       badgeEstado.textContent = t.cerrado ? `Turno ${turno} Cerrado` : `Turno ${turno} Abierto`;
-      btnReabrir.classList.toggle("hidden", !t.cerrado);
+      btnReabrir.classList.toggle("hidden", !t.cerrado || !isAdmin);
       cierreMeta.textContent = t.cerrado && t.cerradoEn ? `Turno ${turno} cerrado: ${t.cerradoEn}` : `Turno ${turno} pendiente`;
       inpDejarCaja.value = t.dejarEnCaja ?? "";
-      inpDepositoMonto.value = t.depositoMonto ? String(t.depositoMonto) : "";
-      estadoDepositoTurno.textContent = t.depC > 0 || t.depositoMonto > 0 ? `Depositado: ${fmtCents(toCents(t.depositoMonto))}` : "Sin depósito registrado";
+      inpDepositoMonto.value = "";
+
+      const depActualC = toCents(t.depositoMonto);
+      const hist = Array.isArray(t.historialDepositos) ? t.historialDepositos : [];
+      const puedeCorregir = f === hoy && hist.length > 0 && (!t.cerrado || isAdmin);
+      btnCorregirDeposito.disabled = !puedeCorregir;
+      btnDepositarTurno.disabled = !!t.cerrado && !isAdmin;
+      inpDejarCaja.disabled = !!t.cerrado && !isAdmin;
+      inpDepositoMonto.disabled = !!t.cerrado && !isAdmin;
+
+      const ultimo = hist.length ? hist[hist.length - 1] : null;
+      estadoDepositoTurno.textContent = depActualC > 0
+        ? `Depositado: ${fmtCents(depActualC)}${ultimo ? ` · Último: +${fmtL(ultimo.monto)}` : ""}`
+        : (hist.length ? "Sin depósito activo (corregido)" : "Sin depósito registrado");
 
       recalcDiario();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
@@ -1042,11 +1058,42 @@
 
     function registrarDepositoTurno() {
       const f = fechaLibro.value || hoy;
-      const t = getTurnoData();
-      const montoC = toCents(inpDepositoMonto.value);
-      if (montoC < 0) return;
-      t.depositoMonto = fromCents(montoC);
+      const turno = getTurnoActivo();
+      const t = getTurnoData(turno, f);
+      if (t.cerrado && !isAdmin) return;
+      const addC = toCents(inpDepositoMonto.value);
+      if (addC <= 0) return;
+
+      const actualC = toCents(t.depositoMonto);
+      const nuevoC = actualC + addC;
+      t.depositoMonto = fromCents(nuevoC);
       t.depositadoEn = new Date().toLocaleString("es-HN");
+      t.historialDepositos = Array.isArray(t.historialDepositos) ? t.historialDepositos : [];
+      t.historialDepositos.push({
+        monto: fromCents(addC),
+        at: t.depositadoEn,
+        usuario: authUser?.user || "local"
+      });
+      if (t.cerrado) syncCierreDiaConsolidado(f);
+      saveDB(true, { dia: f });
+      renderDiario();
+    }
+
+    function corregirUltimoDeposito() {
+      const f = fechaLibro.value || hoy;
+      if (f !== hoy) return;
+      const turno = getTurnoActivo();
+      const t = getTurnoData(turno, f);
+      if (t.cerrado && !isAdmin) return;
+      const hist = Array.isArray(t.historialDepositos) ? t.historialDepositos : [];
+      if (!hist.length) return;
+
+      const ultimo = hist.pop();
+      const actualC = toCents(t.depositoMonto);
+      const revertC = Math.max(0, actualC - toCents(ultimo.monto));
+      t.depositoMonto = fromCents(revertC);
+      t.depositadoEn = hist.length ? hist[hist.length - 1].at : null;
+      if (t.cerrado) syncCierreDiaConsolidado(f);
       saveDB(true, { dia: f });
       renderDiario();
     }
@@ -1066,21 +1113,21 @@
       arqPosAuto.textContent = fmtCents(m.posC);
       arqTransfAuto.textContent = fmtCents(m.trC);
 
-      const depDraftC = toCents(inpDepositoMonto.value);
-      const bancosTurnoC = m.posC + m.trC + depDraftC;
-      const cajaTurnoC = cajaIniC + m.efC - depDraftC;
+      const depDraftC = Math.max(0, toCents(inpDepositoMonto.value));
+      const bancosTurnoC = m.posC + m.trC + m.depC + depDraftC;
+      const cajaTurnoC = cajaIniC + m.efC - m.depC - depDraftC;
       saldoBancosTurno.textContent = fmtCents(bancosTurnoC);
-      saldoBancosDetalle.textContent = `POS (${fmtCents(m.posC)}) + Transf. (${fmtCents(m.trC)}) + Dep. (${fmtCents(depDraftC)})`;
+      saldoBancosDetalle.textContent = `POS (${fmtCents(m.posC)}) + Transf. (${fmtCents(m.trC)}) + Dep. (${fmtCents(m.depC + depDraftC)})`;
       saldoCajaTurno.textContent = fmtCents(cajaTurnoC);
-      saldoCajaDetalle.textContent = `Caja ini. (${fmtCents(cajaIniC)}) + Efectivo (${fmtCents(m.efC)}) − Dep. (${fmtCents(depDraftC)})`;
+      saldoCajaDetalle.textContent = `Caja ini. (${fmtCents(cajaIniC)}) + Efectivo (${fmtCents(m.efC)}) − Dep. (${fmtCents(m.depC + depDraftC)})`;
 
       const con = getDiaConsolidado(f);
       const estadoA = d.turnos.A.cerrado ? "A: Cerrado" : "A: Abierto";
       const estadoB = d.turnos.B.cerrado ? "B: Cerrado" : "B: Abierto";
       turnoConsolidadoMeta.textContent = `${estadoA} · ${estadoB}`;
       diaConsolidadoTexto.textContent = `Ing ${fmtCents(con.ingC)} · Egr ${fmtCents(con.gasC)} · Neto ${fmtCents(con.netC)}`;
-      diaSaldoBancos.textContent = fmtCents(con.saldoBancosC);
-      diaSaldoCaja.textContent = fmtCents(con.saldoCajaC);
+      diaSaldoBancos.textContent = fmtCents(con.saldoBancosC + depDraftC);
+      diaSaldoCaja.textContent = fmtCents(con.saldoCajaC - depDraftC);
       return con;
     }
 
@@ -1116,7 +1163,14 @@
       const turno = getTurnoActivo();
       const t = getTurnoData(turno, f);
       t.dejarEnCaja = inpDejarCaja.value;
-      t.depositoMonto = fromCents(toCents(inpDepositoMonto.value));
+      const addC = Math.max(0, toCents(inpDepositoMonto.value));
+      if (addC > 0) {
+        const stamp = new Date().toLocaleString("es-HN");
+        t.depositoMonto = fromCents(toCents(t.depositoMonto) + addC);
+        t.depositadoEn = stamp;
+        t.historialDepositos = Array.isArray(t.historialDepositos) ? t.historialDepositos : [];
+        t.historialDepositos.push({ monto: fromCents(addC), at: stamp, usuario: authUser?.user || "local" });
+      }
       t.cerrado = 1;
       t.cerradoEn = new Date().toLocaleString("es-HN");
       syncCierreDiaConsolidado(f);
@@ -1125,10 +1179,12 @@
     }
 
     function reabrirTurno() {
+      if (!isAdmin) return;
       const f = fechaLibro.value || hoy;
       const turno = getTurnoActivo();
       const t = getTurnoData(turno, f);
       t.cerrado = 0;
+      t.reaperturas = [...(t.reaperturas || []), { at: new Date().toLocaleString("es-HN"), usuario: authUser?.user || "local" }];
       syncCierreDiaConsolidado(f);
       saveDB(true, { dia: f });
       renderDiario();
@@ -1343,7 +1399,7 @@
 
     Object.assign(window, {
       toggleSidebar, setPanel, irAGastosEspecialesDesdeBalance, imprimirApartado, onFechaDiarioChange, onMesChange,
-      setTurno, onCajaDepositoChange, registrarDepositoTurno,
+      setTurno, onCajaDepositoChange, registrarDepositoTurno, corregirUltimoDeposito,
       addDiarioRow, renderDiario, updDia, delDia, cerrarTurnoActual, reabrirTurno,
       addDomRow, renderDomicilio, updDom, delDom, cerrarDomicilioMes,
       addEmpleadoRow, delEmpleadoRow, onValorDiaChange, updEmpCampo, toggleDiaEmp, renderPlanilla, guardarPlanillaQuincena,
