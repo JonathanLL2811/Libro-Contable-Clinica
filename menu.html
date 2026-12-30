@@ -143,7 +143,8 @@
                   <input id="inpDepositoMonto" type="text" inputmode="decimal" oninput="onCajaDepositoChange()" placeholder="0.00" class="ctrl w-32 num" />
                 </div>
                 <button type="button" id="btnDepositarTurno" onclick="registrarDepositoTurno()" class="btn btn-ghost">Depositar</button>
-                <button type="button" id="btnCorregirDeposito" onclick="corregirUltimoDeposito()" class="btn btn-ghost text-rose-700 border-rose-200 hover:bg-rose-50">Corregir</button>
+                <button type="button" id="btnCorregirDeposito" onclick="corregirUltimoDeposito()" class="btn btn-ghost text-rose-700 border-rose-200 hover:bg-rose-50">Corregir último</button>
+                <button type="button" id="btnAjustarDeposito" onclick="ajustarDepositoExacto()" class="btn btn-ghost text-amber-800 border-amber-200 hover:bg-amber-50">Ajustar depósito</button>
                 <span id="estadoDepositoTurno" class="text-xs text-slate-500 pb-1.5"></span>
               </div>
               <div class="flex items-center gap-2">
@@ -598,10 +599,11 @@
       }
       ["A", "B"].forEach((t) => {
         const cur = turnos[t] || emptyTurno();
+        const depLimpiado = Math.max(0, numVal(cur.depositoMonto));
         turnos[t] = {
           ...emptyTurno(),
           ...cur,
-          depositoMonto: numVal(cur.depositoMonto),
+          depositoMonto: depLimpiado,
           historialDepositos: Array.isArray(cur.historialDepositos) ? cur.historialDepositos : [],
           filas: Array.isArray(cur.filas) && cur.filas.length ? cur.filas : emptyTurno().filas
         };
@@ -905,7 +907,7 @@
       w.document.close();
     }
 
-    // --- DIARIO (TURNOS A/B, APERTURA DE CAJA EN 1RA FILA, DEPÓSITO + CORREGIR ESTRICTO) ---
+    // --- DIARIO (TURNOS A/B, APERTURA DE CAJA EN 1RA FILA, DEPÓSITO + CORREGIR/AJUSTAR) ---
     function getDiaObj(fecha = fechaLibro.value || hoy) {
       db.diario[fecha] = normalizeDia(db.diario[fecha]);
       return db.diario[fecha];
@@ -959,7 +961,7 @@
         else efC += n;
       });
       const netC = ingC - gasC;
-      const depC = toCents(turnoData?.depositoMonto);
+      const depC = Math.max(0, toCents(turnoData?.depositoMonto));
       const saldoBancosC = posC + trC + depC;
       const saldoCajaC = cajaInicialCents + efC - depC;
       const contadoC = efC + posC + trC;
@@ -1050,18 +1052,19 @@
       inpDejarCaja.value = t.dejarEnCaja ?? "";
       inpDepositoMonto.value = "";
 
-      const depActualC = toCents(t.depositoMonto);
+      const depActualC = Math.max(0, toCents(t.depositoMonto));
       const hist = Array.isArray(t.historialDepositos) ? t.historialDepositos : [];
-      const puedeCorregir = f === hoy && hist.length > 0 && (!t.cerrado || isAdmin);
-      btnCorregirDeposito.disabled = !puedeCorregir;
-      btnDepositarTurno.disabled = !!t.cerrado && !isAdmin;
-      inpDejarCaja.disabled = !!t.cerrado && !isAdmin;
-      inpDepositoMonto.disabled = !!t.cerrado && !isAdmin;
+      const editable = !t.cerrado || isAdmin;
+      btnCorregirDeposito.disabled = !editable || (hist.length === 0 && depActualC === 0);
+      btnAjustarDeposito.disabled = !editable;
+      btnDepositarTurno.disabled = !editable;
+      inpDejarCaja.disabled = !editable;
+      inpDepositoMonto.disabled = !editable;
 
       const ultimo = hist.length ? hist[hist.length - 1] : null;
       estadoDepositoTurno.textContent = depActualC > 0
         ? `Depositado: ${fmtCents(depActualC)}${ultimo ? ` · Último: +${fmtL(ultimo.monto)}` : ""}`
-        : (hist.length ? "Sin depósito activo (corregido)" : "Sin depósito registrado");
+        : "Sin depósito registrado";
 
       recalcDiario();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
@@ -1112,14 +1115,22 @@
       const addC = toCents(inpDepositoMonto.value);
       if (addC <= 0) return;
 
-      const actualC = toCents(t.depositoMonto);
-      const nuevoC = actualC + addC;
+      const iniC = getCajaInicialTurno(turno, f).montoC;
+      const m = calcTurnoMetrics(t, iniC);
+      const disponibleC = Math.max(0, iniC + m.efC - m.depC);
+      if (addC > disponibleC) {
+        const ok = window.confirm(`El depósito (${fmtCents(addC)}) supera el efectivo disponible en caja (${fmtCents(disponibleC)}). ¿Deseas registrarlo de todos modos?`);
+        if (!ok) return;
+      }
+
+      const nuevoC = m.depC + addC;
+      const stamp = new Date().toLocaleString("es-HN");
       t.depositoMonto = fromCents(nuevoC);
-      t.depositadoEn = new Date().toLocaleString("es-HN");
+      t.depositadoEn = stamp;
       t.historialDepositos = Array.isArray(t.historialDepositos) ? t.historialDepositos : [];
       t.historialDepositos.push({
         monto: fromCents(addC),
-        at: t.depositadoEn,
+        at: stamp,
         usuario: authUser?.user || "local"
       });
       if (t.cerrado) syncCierreDiaConsolidado(f);
@@ -1129,18 +1140,44 @@
 
     function corregirUltimoDeposito() {
       const f = fechaLibro.value || hoy;
-      if (f !== hoy) return;
       const turno = getTurnoActivo();
       const t = getTurnoData(turno, f);
       if (t.cerrado && !isAdmin) return;
       const hist = Array.isArray(t.historialDepositos) ? t.historialDepositos : [];
-      if (!hist.length) return;
+      const actualC = Math.max(0, toCents(t.depositoMonto));
 
-      const ultimo = hist.pop();
-      const actualC = toCents(t.depositoMonto);
-      const revertC = Math.max(0, actualC - toCents(ultimo.monto));
-      t.depositoMonto = fromCents(revertC);
-      t.depositadoEn = hist.length ? hist[hist.length - 1].at : null;
+      if (hist.length > 0) {
+        const ultimo = hist.pop();
+        const revertC = Math.max(0, actualC - Math.max(0, toCents(ultimo.monto)));
+        t.depositoMonto = fromCents(revertC);
+        t.depositadoEn = hist.length ? hist[hist.length - 1].at : null;
+      } else if (actualC > 0) {
+        t.depositoMonto = 0;
+        t.depositadoEn = null;
+      } else {
+        return;
+      }
+
+      if (t.cerrado) syncCierreDiaConsolidado(f);
+      saveDB(true, { dia: f });
+      renderDiario();
+    }
+
+    function ajustarDepositoExacto() {
+      const f = fechaLibro.value || hoy;
+      const turno = getTurnoActivo();
+      const t = getTurnoData(turno, f);
+      if (t.cerrado && !isAdmin) return;
+      const actual = fromCents(Math.max(0, toCents(t.depositoMonto)));
+      const resp = window.prompt("Ingresa el monto exacto depositado en bancos para este turno (0 para quitar todo):", String(actual));
+      if (resp === null) return;
+      const nuevoC = Math.max(0, toCents(resp));
+      const stamp = new Date().toLocaleString("es-HN");
+      t.depositoMonto = fromCents(nuevoC);
+      t.depositadoEn = nuevoC > 0 ? stamp : null;
+      t.historialDepositos = nuevoC > 0
+        ? [{ monto: fromCents(nuevoC), at: stamp, usuario: authUser?.user || "local", ajuste: true }]
+        : [];
       if (t.cerrado) syncCierreDiaConsolidado(f);
       saveDB(true, { dia: f });
       renderDiario();
@@ -1167,6 +1204,7 @@
       saldoBancosTurno.textContent = fmtCents(bancosTurnoC);
       saldoBancosDetalle.textContent = `POS (${fmtCents(m.posC)}) + Transf. (${fmtCents(m.trC)}) + Dep. (${fmtCents(m.depC + depDraftC)})`;
       saldoCajaTurno.textContent = fmtCents(cajaTurnoC);
+      saldoCajaTurno.className = "text-xl font-bold num mt-0.5 " + (cajaTurnoC < 0 ? "text-rose-700" : "text-emerald-800");
       saldoCajaDetalle.textContent = `Apertura (${fmtCents(cajaIniC)}) + Efectivo (${fmtCents(m.efC)}) − Dep. (${fmtCents(m.depC + depDraftC)})`;
 
       const con = getDiaConsolidado(f);
@@ -1175,7 +1213,9 @@
       turnoConsolidadoMeta.textContent = `${estadoA} · ${estadoB}`;
       diaConsolidadoTexto.textContent = `Ing ${fmtCents(con.ingC)} · Egr ${fmtCents(con.gasC)} · Neto ${fmtCents(con.netC)}`;
       diaSaldoBancos.textContent = fmtCents(con.saldoBancosC + depDraftC);
-      diaSaldoCaja.textContent = fmtCents(con.saldoCajaC - depDraftC);
+      const cajaDiaFinalC = con.saldoCajaC - depDraftC;
+      diaSaldoCaja.textContent = fmtCents(cajaDiaFinalC);
+      diaSaldoCaja.className = cajaDiaFinalC < 0 ? "text-rose-700" : "text-emerald-700";
       return con;
     }
 
@@ -1214,7 +1254,7 @@
       const addC = Math.max(0, toCents(inpDepositoMonto.value));
       if (addC > 0) {
         const stamp = new Date().toLocaleString("es-HN");
-        t.depositoMonto = fromCents(toCents(t.depositoMonto) + addC);
+        t.depositoMonto = fromCents(Math.max(0, toCents(t.depositoMonto)) + addC);
         t.depositadoEn = stamp;
         t.historialDepositos = Array.isArray(t.historialDepositos) ? t.historialDepositos : [];
         t.historialDepositos.push({ monto: fromCents(addC), at: stamp, usuario: authUser?.user || "local" });
@@ -1262,7 +1302,7 @@
         const dia = normalizeDia(diaRaw);
         ["A", "B"].forEach((k) => {
           const t = dia.turnos[k];
-          depositoMesC += toCents(t.depositoMonto);
+          depositoMesC += Math.max(0, toCents(t.depositoMonto));
           (t.filas || []).forEach((r) => {
             const n = toCents(r.ing) - toCents(r.gas);
             netMesC += n;
@@ -1464,7 +1504,7 @@
 
     Object.assign(window, {
       toggleSidebar, setPanel, irAGastosEspecialesDesdeBalance, imprimirApartado, onFechaDiarioChange, onMesChange,
-      setTurno, onCajaDepositoChange, registrarDepositoTurno, corregirUltimoDeposito,
+      setTurno, onCajaDepositoChange, registrarDepositoTurno, corregirUltimoDeposito, ajustarDepositoExacto,
       addDiarioRow, renderDiario, updDia, delDia, cerrarTurnoActual, reabrirTurno, reabrirDesdeReportes,
       addDomRow, renderDomicilio, updDom, delDom, cerrarDomicilioMes,
       addEmpleadoRow, delEmpleadoRow, onValorDiaChange, updEmpCampo, toggleDiaEmp, renderPlanilla, guardarPlanillaQuincena,
